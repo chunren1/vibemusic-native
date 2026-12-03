@@ -1,0 +1,73 @@
+# AI-HANDOFF — vibemusic-native（Android 客户端）
+
+> 给"换模型/换 agent"用的交接书。**只写会过期的东西（现状、在飞、雷区）**；
+> 稳定知识在 `AGENTS.md`（工具链冻结、分层、命令、禁止项），不要在这里重复。
+> 最后核对：2026-12-01。
+
+## 0. 30 秒进入状态
+
+1. 读 `AGENTS.md`（比本文件更重要：工具链、分层、交付三验、禁止项）；
+2. 读本文件第 2、3 节（现状与雷区）；
+3. 动 UI 前看 `UiTheme.kt` 与 `UiAtoms.kt`，**颜色只从语义 token 取**。
+
+## 1. 结构（单 Activity / 单模块）
+
+```
+app/src/main/java/com/cyk666/vibemusic/
+├── MainActivity.kt      页面编排与状态宿主（5 个 tab + 8 个二级页）
+├── PlaybackService.kt   唯一 ExoPlayer 持有者（别在别处 new）
+├── VibeApi.kt           后端契约（改接口先看这里）
+├── UiTheme.kt           三套主题 + 语义色 token
+└── *Screen.kt / *Store.kt / *Ui.kt
+```
+
+## 2. 现状（2026-12-01）
+
+- 版本：**3.1.9-ai（versionCode 135）**，已发布；更准确的版本以 `git tag --sort=-creatordate | head -1` 为准；
+- 测试：**1250 用例 0 失败**，`./gradlew testDebugUnitTest` 实测 **约 11 分钟**（慢是正常的，别以为挂了）；
+- 主题：**三套深色主题**（曜石暖金 / 纯黑冷银 / 暖灰铜橙），颜色走语义 token，`scripts/check-colors.sh` 在 CI 拦截裸色值；
+- 更新器：`UpdateCheck.kt` 直接请求 **GitHub 公开 release API** 与 Gitee 镜像 → **本仓必须保持公开**，转私有会让应用内更新全挂。
+
+### 最近的改动（容易被改回去）
+
+| 改动 | 为什么 |
+|---|---|
+| 颜色收敛为语义 token + `check-colors.sh` | 之前 5 份私有色板、29 处裸色值，加主题时一半界面不跟着变 |
+| 播放链路新增"重试前清缓存" | 缓存按 URL 存，文件换了会读到旧片段（"拖到中间整首废"） |
+| 后端流地址新增 `X-File-Version` 响应头 | 预留给客户端做缓存键，**尚未接入 URL**，别以为是死代码 |
+
+## 3. 雷区
+
+- ❌ **不要改冻结工具链**（Kotlin / AGP / Gradle / minSdk），需用户批准；
+- ❌ **不要引入新依赖**（未经同意），JSON 固定走 `org.json`；
+- ❌ **不要用拦截 session 回调处理带声媒体键**（已两次回滚，见 README）；
+- ❌ **不要碰 `com.cyk666.vibemusic.dev`**（用户自写的另一版本，另立项目）；
+- ❌ 不要提交 keystore / `local.properties` / `build/` / `*.apk`；
+- ⚠️ 单测全绿 ≠ 能用：改播放/导航后必须真机验证（历史上 P0 就是这样漏的）；
+- ⚠️ 新增文件纯 LOC 上限 400，超了先想"是不是塞了两个概念"。
+
+## 4. 命令（含耗时）
+
+```bash
+./gradlew testDebugUnitTest --no-daemon   # 约 11 分钟，必须全绿
+./gradlew assembleDebug --no-daemon       # 约 2 分钟
+./gradlew --stop                          # 小内存机器用完杀 daemon
+git tag vX.Y.Z-ai && git push origin vX.Y.Z-ai   # 触发发版 CI
+```
+
+发版前三验：单测全绿 + 构建成功 + `aapt`/`apksigner` 校验通过。
+
+## 5. 多 agent 协作
+
+- **单文件属主**：`PlaybackService.kt`、`MainActivity.kt`、`VibeApi.kt` 同一时刻只让一个 agent 改；
+- `AGENTS.md` 与本文**只由人改**，agent 只读（AGENTS.md 里写了理由）；
+- 提交前缀统一 `feat(app):` / `fix(app):`；
+- 并行时按页面分工（首页/播放/歌单/设置），不要两人同时动 `UiTheme.kt`；
+- 交接时把策略变化写回第 2 节。
+
+## 6. 第一小时清单
+
+- [ ] `git log --oneline -10`
+- [ ] 跑一次 `testDebugUnitTest`，确认 1250 例全绿
+- [ ] 真机装 3.1.9，切三套主题看颜色是否跟着变
+- [ ] 读第 2 节，确认不把最近改动改回去

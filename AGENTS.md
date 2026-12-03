@@ -2,6 +2,7 @@
 
 > 本文件**由人手编写并审校**，保持简短。**禁止让 agent 自动改写本文件**（ETH Zurich 2026 研究：LLM 生成的 AGENTS.md 无收益、平均降低成功率约 3% 且推理成本 +20%）。改动请走用户确认。
 > 项目全景见 `README.md`；阶段计划与验收门在本地 `PLAN.md`（内部文档，不入库）。
+> **现状、在飞改动与雷区见 [AI-HANDOFF.md](./AI-HANDOFF.md)**——换模型或换 agent 时先读那一份。
 
 ## 概述
 VibeMusic 原生 Android 客户端：**纯 Kotlin + Jetpack Compose (Material3)**，单 Activity / 单模块（`:app`），后端 `https://vibe.cyk666.top`（游客模式 + 自建账号登录）。发版由 CI tag 触发；**当前版本以 `git tag --sort=-creatordate | head -1` 为准**，本文不记录版本号。
