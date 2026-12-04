@@ -10,8 +10,10 @@ import org.junit.Test
 class BeautyPhase10Test {
 
     @Test
-    fun touchFloor_is44dp() {
-        assertEquals(44, MIN_TOUCH_DP)
+    fun touchFloor_is48dp() {
+        // 2026-12-04：44 → 48。Material 规范的可点击目标是 48dp；项目里 IconButton
+        // 早已普遍写死 48dp，只有走这个常量的几处是 44，同屏两种尺寸容易点空。
+        assertEquals(48, MIN_TOUCH_DP)
     }
 
     @Test

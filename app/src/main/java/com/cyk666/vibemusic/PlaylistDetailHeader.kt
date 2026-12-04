@@ -48,7 +48,7 @@ internal fun DetailHeader(
                 contentScale = ContentScale.Crop,
                 error = painterResource(R.drawable.cover_default),
                 fallback = painterResource(R.drawable.cover_default),
-                modifier = Modifier.size(96.dp).clip(RoundedCornerShape(12.dp))
+                modifier = Modifier.size(96.dp).clip(RoundedCornerShape(Radius.md))
             )
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -114,7 +114,7 @@ internal fun DetailHeader(
         Row(
             modifier = Modifier.fillMaxWidth()
                 .heightIn(min = 56.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(Radius.md))
                 .background(UiSurface)
                 .clickable(enabled = playEnabled) { onPlayAll() }
                 .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -151,7 +151,7 @@ internal fun DetailHeader(
 @Composable
 internal fun DetailHeaderSkeleton() {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        ShimmerBox(modifier = Modifier.size(96.dp), shape = RoundedCornerShape(12.dp))
+        ShimmerBox(modifier = Modifier.size(96.dp), shape = RoundedCornerShape(Radius.md))
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             ShimmerBox(modifier = Modifier.fillMaxWidth().heightIn(min = 24.dp))

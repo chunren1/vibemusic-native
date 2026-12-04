@@ -34,8 +34,14 @@ import java.io.File
 // purpose: 颜色统一从 UiTheme 的 AppBg/AppSurface 等 token 取。
 
 
-/** Minimum touch target height for every tappable added/changed in Phase 10. */
-const val MIN_TOUCH_DP = 44
+/**
+ * Minimum touch target height for every tappable.
+ *
+ * 2026-12-04：44 → 48。Material 规范的可点击目标是 48dp，44 是 WCAG 2.5.8 的下限
+ * （AAA 才是 44，AA 是 24）。项目里 IconButton 已经普遍写死 48dp，只有走这个常量的
+ * 少数几处是 44 —— 同一屏里两种触摸目标尺寸，用户点小的那个更容易点空。
+ */
+const val MIN_TOUCH_DP = 48
 
 // ---- 1. Cover <-> lyrics toggle (pure) ----
 
@@ -329,7 +335,7 @@ fun MiniPlayerBar(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(Radius.lg))
             .background(AppSurface)
             .clickable(onClick = onTap)
     ) {

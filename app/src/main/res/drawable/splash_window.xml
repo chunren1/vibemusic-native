@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  启动屏 drawable（零依赖方案）。
+
+  为什么不用 androidx.core:core-splashscreen：AGENTS.md 冻结依赖，新增需用户批准。
+  而「窗口背景即启动屏」是 Android 原生能力，API 21 起就有，minSdk 26 完全够用：
+  windowBackground 在首帧由系统直接绘制，不需要额外库，也不需要额外 Activity。
+
+  图标用 inset 收进安全区：adaptive icon 的前景层是 108dp 画布（四周各留 18dp），
+  直接铺满会被系统裁掉圆角外的部分，inset 36dp 后正好落在可见区内。
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_background" />
+    <item
+        android:drawable="@mipmap/ic_launcher_foreground"
+        android:gravity="center"
+        android:inset="36dp" />
+</layer-list>

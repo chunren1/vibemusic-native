@@ -46,6 +46,26 @@ fun buildRandomPath(count: Int): String =
     "api/songs/random?count=" + count.coerceAtLeast(1)
 
 /**
+ * Pure: GET /api/recommend/encounter path（偶遇心动单曲）。
+ *
+ * 2026-12-04 新增。首页「偶遇心动单曲」原本与「每日推荐」共用 personalized，
+ * 两个区块显示完全相同的歌。后端新增此端点：随机取歌 + 排除调用方指定的 sourceId，
+ * App 把首页其他区块已展示的 sourceId 传上去。
+ *
+ * 排除列表为空时不带 exclude 参数（保持 URL 干净）；id 逐个 URL 编码，
+ * 避免 sourceId 里的特殊字符破坏 query。
+ */
+fun buildEncounterPath(excludeIds: Collection<String>): String {
+    val ids = excludeIds.filter { it.isNotBlank() }.distinct().take(ENCOUNTER_EXCLUDE_MAX)
+    if (ids.isEmpty()) return "api/recommend/encounter"
+    val encoded = ids.joinToString("&") { "exclude=" + java.net.URLEncoder.encode(it, "UTF-8") }
+    return "api/recommend/encounter?$encoded"
+}
+
+/** 后端 exclude 上限 100（防被当批量拉黑接口滥用），客户端同口径截断。 */
+const val ENCOUNTER_EXCLUDE_MAX = 100
+
+/**
  * Pure cover gate: a HOME track renders only when it has a cover URL.
  * Applied ONLY to HOME rows (Daily/Encounter/Treasure + 新歌速递);
  * search/playlist pages keep their default-note placeholder path and

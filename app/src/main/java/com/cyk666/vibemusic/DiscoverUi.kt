@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
@@ -34,11 +32,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -89,7 +85,7 @@ fun RecommendImportDialog(
                 fallback = painterResource(R.drawable.cover_default),
                 modifier = Modifier
                     .size(56.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(Radius.sm))
             )
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -118,36 +114,9 @@ fun RecommendImportDialog(
     }
 }
 
-@Composable
-private fun HomeTabLabel(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .heightIn(min = 44.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp)
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (selected) UiInk else UiMuted,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-            maxLines = 1
-        )
-        Spacer(Modifier.height(2.dp))
-        Box(
-            modifier = Modifier
-                .width(16.dp)
-                .height(3.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(if (selected) UiAccent else Color.Transparent)
-        )
-    }
-}
+// HomeTabLabel 已删除（2026-12-04）：它唯一的调用点是首页顶部那个 onClick 为空的
+// 「乐库」假 tab —— 只有一个 tab 却做成 tab 样式，用户点了没反应会以为坏了。
+// 删掉调用点后它成为死代码，一并移除。
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -165,6 +134,12 @@ fun DiscoverScreen(
     guessError: String?,
     onRetryGuess: () -> Unit,
     onPlayGuess: (Int) -> Unit,
+    /** 偶遇心动单曲（独立数据源，2026-12-04 起不再复用 dailySongs）。 */
+    encounterSongs: List<Song> = emptyList(),
+    encounterLoading: Boolean = false,
+    encounterError: String? = null,
+    onRetryEncounter: () -> Unit = {},
+    onPlayEncounter: (Int) -> Unit = {},
     hotPlaylists: List<RecommendPlaylist>,
     hotLoading: Boolean,
     hotError: String?,
@@ -190,6 +165,7 @@ fun DiscoverScreen(
     // already-gated caller list yields identical content + indices.
     val dailyGated = remember(dailySongs) { homeVisibleSongs(dailySongs) }
     val guessGated = remember(guessSongs) { homeVisibleSongs(guessSongs) }
+    val encounterGated = remember(encounterSongs) { homeVisibleSongs(encounterSongs) }
     val hotGated = remember(hotPlaylists) { homeVisiblePlaylists(hotPlaylists) }
     PullToRefreshBox(
         isRefreshing = refreshing,
@@ -204,46 +180,39 @@ fun DiscoverScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Music",
-                        style = MaterialTheme.typography.titleLarge,
+                        text = "发现音乐",
+                        style = AppType.PageTitle,
                         color = UiInk,
-                        fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(onClick = onOpenHistory, modifier = Modifier.size(48.dp)) {
                         AppIcon(AppIconKind.HISTORY, UiMuted)
                     }
                 }
+                Spacer(Modifier.height(4.dp))
+                // 2026-12-04：删掉「乐库」假 tab（onClick 是空实现，只有一个 tab 却做成
+                // tab 样式，用户点了没反应会以为坏了），搜索框独占一行。
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 44.dp)
+                        // 高度 44dp、半径 22dp = 全圆角胶囊；用 pill 而非 xl（24dp）
+                        // 才不会在圆角上露出一小段直边。
+                        .clip(RoundedCornerShape(Radius.pill))
+                        .background(UiSurface)
+                        .clickable(onClick = onGoSearch)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    HomeTabLabel(
-                        text = "乐库",
-                        selected = true,
-                        onClick = { }
-                    )
+                    AppIcon(AppIconKind.SEARCH, UiMuted, size = 20.dp)
                     Spacer(Modifier.width(8.dp))
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 44.dp)
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(UiSurface)
-                            .clickable(onClick = onGoSearch)
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        AppIcon(AppIconKind.SEARCH, UiMuted, size = 20.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "搜索歌曲 / 歌手",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = UiMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Text(
+                        text = "搜索歌曲 / 歌手",
+                        style = AppType.Artist,
+                        color = UiMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 Spacer(Modifier.height(16.dp))
             }
@@ -359,16 +328,32 @@ fun DiscoverScreen(
                 )
                 Spacer(Modifier.height(4.dp))
             }
-            if (dailyGated.isNotEmpty()) {
-                itemsIndexed(
-                    dailyGated,
+            // 2026-12-04：偶遇区块改用独立数据源 encounterSongs（后端 /api/recommend/encounter
+            // 随机取歌 + 排除首页其他区块已展示的 sourceId）。此前它复用 dailyGated，
+            // 与上方「每日推荐」显示完全相同的歌。
+            when {
+                encounterLoading && encounterGated.isEmpty() -> item(key = "encounter-loading") {
+                    SearchSkeleton()
+                }
+                encounterGated.isNotEmpty() -> itemsIndexed(
+                    encounterGated,
                     key = { index, s -> songRowKey(index, s, "encounter") }
                 ) { index, song ->
                     EncounterRow(
                         song = song,
                         faved = song.sourceId.isNotBlank() && song.sourceId in favIds,
-                        onPlay = { onPlayDaily(index) },
+                        onPlay = { onPlayEncounter(index) },
                         onToggleFav = { onToggleFav(song) }
+                    )
+                }
+                encounterError != null -> item(key = "encounter-error") {
+                    DiscoverRetryRow(message = encounterError, onRetry = onRetryEncounter)
+                }
+                else -> item(key = "encounter-empty") {
+                    Text(
+                        text = "暂无推荐，下拉刷新试试",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

@@ -377,7 +377,7 @@ private fun MineUserCard(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 140.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(Radius.lg))
             .clickable(onClick = onClick)
             .background(AppSurface)
     ) {
@@ -442,7 +442,7 @@ private fun MineTripleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(Radius.lg))
             .background(AppSurface)
             .padding(vertical = 8.dp)
     ) {

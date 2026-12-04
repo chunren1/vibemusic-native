@@ -157,7 +157,7 @@ private fun AssistantHeader(canClear: Boolean, onClear: () -> Unit) {
                 "清空",
                 style = MaterialTheme.typography.labelMedium,
                 color = UiMuted,
-                modifier = Modifier.clip(RoundedCornerShape(18.dp))
+                modifier = Modifier.clip(RoundedCornerShape(Radius.lg))
                     .clickable(onClick = onClear)
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             )
@@ -231,7 +231,8 @@ private fun AssistantEmptyState(
                 style = MaterialTheme.typography.labelMedium,
                 color = UiAccentSoft, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(top = 4.dp).heightIn(min = 40.dp)
-                    .clip(RoundedCornerShape(20.dp))
+                    // 高度 40dp、半径 20dp = 全圆角；用 pill 而非 xl（24dp）保持胶囊形态。
+                    .clip(RoundedCornerShape(Radius.pill))
                     .clickable(onClick = onLogin)
                     .padding(horizontal = 14.dp, vertical = 11.dp)
             )
@@ -242,9 +243,9 @@ private fun AssistantEmptyState(
 @Composable
 private fun StarterCard(text: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp))
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(Radius.md))
             .background(UiSurface)
-            .border(1.dp, UiInk.copy(alpha = 0.07f), RoundedCornerShape(14.dp))
+            .border(1.dp, UiInk.copy(alpha = 0.07f), RoundedCornerShape(Radius.md))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically

@@ -82,6 +82,38 @@ const val TAB_CROSSFADE_MS = 150
 const val PLAYER_VIEW_CROSSFADE_MS = 200
 
 /**
+ * 封面图加载完成的淡入时长（ms）。列表封面与播放页背景/唱片共用同一口径，
+ * 避免「列表跳出来、播放页淡入」两种观感。180ms 是 Coil 默认值，
+ * 比 tab 切换略长——图片解码完到显示之间需要一个可感知的过渡。
+ */
+const val COVER_CROSSFADE_MS = 180
+
+// ---- 「正在播放」指示（2026-12-04）----
+//
+// 起因：全 App 只有队列页高亮当前曲目，搜索结果 / 歌单详情 / 收藏 / 最近播放 /
+// 首页都不标。用户刷列表时不知道哪首在放。主流音乐 App 会在列表行封面上叠一个
+// 跳动的等化器角标 + 强调色。
+//
+// 判定用纯函数 [isRowPlaying]：给一行歌曲与「当前播放键」（platform:sourceId），
+// 返回是否正在播放它。键格式与 OfflineStore.playKey / PlaylistLocate 一致，
+// 三处共用同一口径，不各自拼字符串。
+
+/** 等化器角标每根柱子的跳动周期（ms）。三根错开相位，避免整齐划一像加载动画。 */
+const val EQ_BAR_PERIOD_MS = 620
+
+/** 等化器角标柱数。 */
+const val EQ_BAR_COUNT = 3
+
+/**
+ * Pure: 这一行是否正在播放。
+ *
+ * @param rowKey 该行的播放键（platform:sourceId，用 [playKey] 生成）
+ * @param currentPlayingKey 当前播放键；null/空 = 没有正在播放的曲目
+ */
+fun isRowPlaying(rowKey: String, currentPlayingKey: String?): Boolean =
+    rowKey.isNotBlank() && !currentPlayingKey.isNullOrBlank() && rowKey == currentPlayingKey
+
+/**
  * Pure version gate for the RenderEffect blur backdrop: API 31+ only.
  * Callers pass [Build.VERSION.SDK_INT] implicitly; tests pass explicit ints.
  * API 26–30 keeps the existing alpha+scrim path — never crash.

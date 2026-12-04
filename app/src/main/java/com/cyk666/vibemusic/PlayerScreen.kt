@@ -187,9 +187,10 @@ fun HeroControls(
                 .clickable(enabled = enabled, onClick = onPlayPause),
             contentAlignment = Alignment.Center
         ) {
+            // 金色实底上的前景必须用 onPrimary（近黑）：白字对 #D4A24E 只有 2.3:1。
             AppIcon(
                 kind = if (isPlaying) AppIconKind.PAUSE else AppIconKind.PLAY,
-                tint = Color.White,
+                tint = MaterialTheme.colorScheme.onPrimary,
                 size = heroSize * 0.45f
             )
         }
@@ -623,6 +624,13 @@ fun PlayerScreen(
                                             },
                                             lineEndMs = lineEndMs,
                                             isActive = active,
+                                            // 当前行未确定（currentLine < 0，歌词还没开始）时
+                                            // 全列按「远」处理，避免所有行都当焦点。
+                                            distance = if (currentLine < 0) {
+                                                LYRIC_FADE_RANGE
+                                            } else {
+                                                kotlin.math.abs(idx - currentLine)
+                                            },
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .clickable { view = PlayerView.COVER }
@@ -684,57 +692,20 @@ fun PlayerScreen(
                     onSeek = onSeek
                 )
                 Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(
-                        onClick = onCycleMode,
-                        enabled = true,
-                        modifier = Modifier.size(48.dp).semantics {
-                            contentDescription = "播放模式：" +
-                                playMode.label + "，点击切换"
-                        }
-                    ) {
-                        AppIcon(playModeIconKind(playMode), InkOnDark)
-                    }
-                    IconButton(
-                        onClick = onPrev,
-                        enabled = true,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        AppIcon(AppIconKind.PREV, InkOnDark)
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(CircleShape)
-                            .background(UiAccent)
-                            .clickable(onClick = onPlayPause),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        AppIcon(
-                            kind = if (isPlaying) AppIconKind.PAUSE else AppIconKind.PLAY,
-                            tint = Color.White,
-                            size = 56.dp * 0.45f
-                        )
-                    }
-                    IconButton(
-                        onClick = onNext,
-                        enabled = true,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        AppIcon(AppIconKind.NEXT, InkOnDark)
-                    }
-                    IconButton(
-                        onClick = onOpenQueue,
-                        enabled = true,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        AppIcon(AppIconKind.QUEUE, InkOnDark)
-                    }
-                }
+                // 2026-12-04：歌词页原本内联复制了一套控制条（播放键 56dp），与封面页的
+                // HeroControls（64dp）不一致——用户切到歌词页按钮会缩小一圈。改为复用
+                // 同一个组件，尺寸与交互完全一致。
+                HeroControls(
+                    isPlaying = isPlaying,
+                    enabled = true,
+                    onPrev = onPrev,
+                    onPlayPause = onPlayPause,
+                    onNext = onNext,
+                    heroSize = 64.dp,
+                    playMode = playMode,
+                    onCycleMode = onCycleMode,
+                    onOpenQueue = onOpenQueue
+                )
                 buildPlayerMetaLine(
                     isCached = false,
                     sleepActive = sleepActive,
@@ -782,12 +753,18 @@ fun PlayerScreen(
                         AppIcon(AppIconKind.CLOSE, InkOnDark)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(
+                        // 2026-12-04：原为 OutlinedButton { Text("词") } —— 描边按钮里放
+                        // 单字，和整页的图标语言不是一套。改用图标按钮（音符=歌词语义）。
+                        IconButton(
                             onClick = { view = PlayerView.LYRICS },
                             enabled = song != null,
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
-                            Text("词")
+                            AppIcon(
+                                AppIconKind.MUSIC_NOTE,
+                                if (song != null) InkOnDark else GrayMuted,
+                                contentDescription = "查看歌词"
+                            )
                         }
                         Spacer(Modifier.width(8.dp))
                         IconButton(

@@ -132,9 +132,9 @@ internal fun AssistantSongCard(
 ) {
     val shown = songs.take(MAX_SONG_ROWS)
     Column(
-        Modifier.widthIn(max = maxBubble).clip(RoundedCornerShape(16.dp))
+        Modifier.widthIn(max = maxBubble).clip(RoundedCornerShape(Radius.lg))
             .background(UiSurface)
-            .border(1.dp, UiInk.copy(alpha = 0.07f), RoundedCornerShape(16.dp))
+            .border(1.dp, UiInk.copy(alpha = 0.07f), RoundedCornerShape(Radius.lg))
     ) {
         Row(
             Modifier.fillMaxWidth()
@@ -151,7 +151,7 @@ internal fun AssistantSongCard(
                 "全部播放",
                 style = MaterialTheme.typography.labelMedium,
                 color = UiAccentSoft, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                modifier = Modifier.clip(RoundedCornerShape(Radius.sm))
                     .clickable { onPlaySongs(songs, 0) }
                     .padding(horizontal = 8.dp, vertical = 5.dp)
             )
@@ -221,9 +221,9 @@ private fun ActionRow(action: AssistantAction) {
     val ok = action.ok
     val accent = if (ok) UiAccentSoft else UiAccent
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.md))
             .background(accent.copy(alpha = 0.10f))
-            .border(1.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(14.dp))
+            .border(1.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(Radius.md))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

@@ -49,7 +49,7 @@ internal fun HomeSongCard(
     Row(
         modifier = Modifier
             .width(248.dp)
-            .background(UiSurface, RoundedCornerShape(16.dp))
+            .background(UiSurface, RoundedCornerShape(Radius.lg))
             .combinedClickable(onClick = onPlay, onLongClick = onOverflow)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -64,7 +64,7 @@ internal fun HomeSongCard(
                 modifier = Modifier
                     .size(56.dp)
                     .align(Alignment.TopEnd)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(Radius.sm))
                     .background(UiMuted.copy(alpha = 0.25f))
             )
             AsyncImage(
@@ -76,7 +76,7 @@ internal fun HomeSongCard(
                 modifier = Modifier
                     .size(56.dp)
                     .align(Alignment.BottomStart)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(Radius.sm))
                     .background(UiMuted.copy(alpha = 0.25f))
             )
         }
@@ -115,7 +115,13 @@ internal fun HomeSongCard(
                 .clickable(onClick = onPlay),
             contentAlignment = Alignment.Center
         ) {
-            AppIcon(kind = AppIconKind.PLAY, tint = Color.White, size = 20.dp)
+            // 金色实底上的前景必须用 onPrimary（= 主题背景的近黑）：白字对 #D4A24E
+            // 只有 2.3:1，近黑≈8:1。这是全 App 最大的三个播放键之一，点击最频繁。
+            AppIcon(
+                kind = AppIconKind.PLAY,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                size = 20.dp
+            )
         }
     }
 }
@@ -142,7 +148,7 @@ internal fun EncounterRow(
             fallback = painterResource(R.drawable.cover_default),
             modifier = Modifier
                 .size(52.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(Radius.md))
                 .background(UiMuted.copy(alpha = 0.25f))
         )
         Spacer(Modifier.width(12.dp))
@@ -184,7 +190,7 @@ internal fun TreasureCell(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(Radius.lg))
                 .background(UiMuted.copy(alpha = 0.25f))
         )
         Spacer(Modifier.height(6.dp))

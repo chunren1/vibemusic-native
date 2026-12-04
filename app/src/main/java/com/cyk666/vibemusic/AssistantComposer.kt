@@ -60,7 +60,7 @@ internal fun AssistantComposer(
                 )
             },
             textStyle = MaterialTheme.typography.bodyMedium,
-            shape = RoundedCornerShape(26.dp),
+            shape = RoundedCornerShape(Radius.pill),
             maxLines = 4,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             // 不在这里判 canSend：sending 时按回车要给出「还在回答」的提示，

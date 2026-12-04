@@ -198,7 +198,9 @@ fun SearchScreen(
     onSuggestionSearch: (String) -> Unit = {},
     onPlatformSearch: (String) -> Unit = {},
     // 热搜云端同步值（默认本地表，调用方拉到云端后覆盖）
-    hotwords: List<String> = SEARCH_HOTWORDS
+    hotwords: List<String> = SEARCH_HOTWORDS,
+    /** 当前播放键（platform:sourceId）；用于列表行的「正在播放」角标。 */
+    currentPlayingKey: String? = null
 ) {
     val artists = remember(results) { distinctArtists(results) }
     val visible = remember(results, artistFilter, sort) {
@@ -223,7 +225,7 @@ fun SearchScreen(
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(Radius.pill),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { onSearch() }),
             modifier = Modifier.fillMaxWidth()
@@ -359,7 +361,8 @@ fun SearchScreen(
                                 model = buildSongRowModel(song),
                                 meta = if (song.durationSec > 0) formatDuration(song.durationSec) else null,
                                 onClick = { onPlayGuessAt(guessSongs, index) },
-                                onOverflow = { songMenuFor = song }
+                                onOverflow = { songMenuFor = song },
+                                playing = isRowPlaying(playKey(song), currentPlayingKey)
                             )
                         }
                     }
@@ -506,7 +509,8 @@ fun SearchScreen(
                                 val single = onPlaySingle
                                 if (single != null) single(song) else onPlayAt(visible, index)
                             },
-                            onOverflow = { songMenuFor = song }
+                            onOverflow = { songMenuFor = song },
+                            playing = isRowPlaying(playKey(song), currentPlayingKey)
                         )
                     }
                 }

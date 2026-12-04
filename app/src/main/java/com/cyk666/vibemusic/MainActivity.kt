@@ -406,6 +406,12 @@ class MainActivity : ComponentActivity() {
             var guessSongs by remember { mutableStateOf(listOf<Song>()) }
             var guessLoading by remember { mutableStateOf(false) }
             var guessError by remember { mutableStateOf<String?>(null) }
+            // 偶遇心动单曲（2026-12-04 独立数据源）：此前复用 dailySongs，与「每日推荐」
+            // 显示完全相同的歌。改为后端 /api/recommend/encounter 随机取歌 + 排除
+            // 首页其他区块已展示的 sourceId。
+            var encounterSongs by remember { mutableStateOf(listOf<Song>()) }
+            var encounterLoading by remember { mutableStateOf(false) }
+            var encounterError by remember { mutableStateOf<String?>(null) }
             var hotPlaylists by remember { mutableStateOf(listOf<RecommendPlaylist>()) }
             var hotLoading by remember { mutableStateOf(false) }
             var hotError by remember { mutableStateOf<String?>(null) }
@@ -1709,6 +1715,32 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            /**
+             * 偶遇心动单曲：必须在 daily/guess 之后加载——要把它们已展示的 sourceId
+             * 传给后端排除，否则首页会重复。
+             *
+             * @param excludeIds 首页其他区块已展示的 sourceId（调用方从当前 state 收集）
+             */
+            fun loadEncounter(
+                excludeIds: Collection<String>,
+                markLoading: Boolean = true,
+                onDone: () -> Unit = {}
+            ) {
+                if (markLoading) encounterLoading = true
+                encounterError = null
+                scope.launch {
+                    try {
+                        encounterSongs = VibeApi.encounter(excludeIds).songs
+                        encounterError = null
+                    } catch (e: Exception) {
+                        encounterError = friendlyNetworkMessage(e)
+                    } finally {
+                        encounterLoading = false
+                        onDone()
+                    }
+                }
+            }
+
             fun loadDiscover(isPullRefresh: Boolean = false) {
                 val silent = isPullRefresh
                 if (silent) discoverRefreshing = true
@@ -1722,6 +1754,12 @@ class MainActivity : ComponentActivity() {
                     ) {
                         discoverLastLoaded = System.currentTimeMillis()
                     }
+                    // 偶遇必须等 daily/guess 都回来再发（要拿它们已展示的 sourceId 去
+                    // 后端排除），所以串行在 oneDone 的收尾里，不与前三个并发。
+                    loadEncounter(
+                        excludeIds = (dailySongs + guessSongs).map { it.sourceId },
+                        markLoading = !silent
+                    )
                 }
                 loadDaily(markLoading = !silent) { oneDone() }
                 loadGuess(markLoading = !silent) { oneDone() }
@@ -3271,14 +3309,17 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            // 底栏 4 项（首页/搜索/助手/我的）。2026-12-04 去掉了「播放」tab：
+            // 播放页是全屏浮层，入口是迷你播放条，不占 tab 位。
+            // -1 = 底栏隐藏：播放页（全屏）与队列页（它有自己的返回头）不该再露出底栏。
             val selectedTab: Int = when (screen) {
                 is Screen.Discover -> 0
                 is Screen.Search -> 1
                 is Screen.Assistant -> 2
-                is Screen.Player, is Screen.Queue -> 3
+                is Screen.Player, is Screen.Queue -> -1
                 is Screen.Mine, is Screen.Login, is Screen.Offline, is Screen.History,
                 is Screen.Favorites, is Screen.Settings, is Screen.Playlists,
-                is Screen.PlaylistDetail -> 4
+                is Screen.PlaylistDetail -> 3
             }
 
             // HOME cover gate: coverless tracks/playlists never render on
@@ -3286,30 +3327,42 @@ class MainActivity : ComponentActivity() {
             // and must NOT use these lists.
             val dailyVisible = remember(dailySongs) { homeVisibleSongs(dailySongs) }
             val guessVisible = remember(guessSongs) { homeVisibleSongs(guessSongs) }
+            val encounterVisible = remember(encounterSongs) { homeVisibleSongs(encounterSongs) }
             val hotVisible = remember(hotPlaylists) { homeVisiblePlaylists(hotPlaylists) }
+            // 当前播放键（platform:sourceId），所有列表页的「正在播放」指示共用。
+            // 单点定义，避免每个调用处各拼一次字符串导致口径漂移（空 platform 的兜底
+            // 只在 playKey 里做过一次）。
+            val currentPlayingKey = queue.getOrNull(currentIndex)?.let { playKey(it) }
 
-            MaterialTheme(colorScheme = appColorScheme(appTheme.value)) {
+            // typography 一并挂上：M3 组件（AlertDialog/Button/TextField）默认也吃
+            // AppType 的语义字阶，而不是 Roboto 默认值。必须用具名参数——第二个位置
+            // 参数是 Shapes。压成一行以守住体量棘轮。
+            MaterialTheme(colorScheme = appColorScheme(appTheme.value), typography = appTypography) {
                 Scaffold(
                     containerColor = AppBg,
                     snackbarHost = { SnackbarHost(snackbar) },
                     bottomBar = {
-                        Column {
-                            if (queue.isNotEmpty() && screen !is Screen.Player) {
-                                MiniPlayerBar(
-                                    song = queue.getOrNull(currentIndex),
-                                    isPlaying = isPlaying,
-                                    onTap = {
-                                        playerOrigin =
-                                            if (screen is Screen.Player) playerOrigin else screen
-                                        screen = Screen.Player
-                                    },
-                                    onPlayPause = { togglePlayPause() },
-                                    positionMs = positionMs,
-                                    durationMs = durationMs,
-                                    onOpenQueue = { screen = Screen.Queue }
-                                )
+                        // 播放页是全屏浮层、队列页有自己的返回头：这两页不露出底栏
+                        // （selectedTab == -1）。其余页面底栏常驻，迷你条在其上方。
+                        if (selectedTab >= 0) {
+                            Column {
+                                if (queue.isNotEmpty()) {
+                                    MiniPlayerBar(
+                                        song = queue.getOrNull(currentIndex),
+                                        isPlaying = isPlaying,
+                                        onTap = {
+                                            playerOrigin =
+                                                if (screen is Screen.Player) playerOrigin else screen
+                                            screen = Screen.Player
+                                        },
+                                        onPlayPause = { togglePlayPause() },
+                                        positionMs = positionMs,
+                                        durationMs = durationMs,
+                                        onOpenQueue = { screen = Screen.Queue }
+                                    )
+                                }
+                                AppBottomBar(selectedTab) { screen = it }
                             }
-                            AppBottomBar(selectedTab) { screen = it }
                         }
                     }
                 ) { innerPadding ->
@@ -3352,6 +3405,19 @@ class MainActivity : ComponentActivity() {
                                 onPlayGuess = { idx ->
                                     if (guessVisible.isNotEmpty()) {
                                         playAt(guessVisible, idx.coerceIn(guessVisible.indices))
+                                    }
+                                },
+                                // 偶遇心动单曲（独立数据源）：门控后的可见列表与首页其他
+                                // 区块一致，避免无封面曲目进首页。
+                                encounterSongs = encounterVisible,
+                                encounterLoading = encounterLoading,
+                                encounterError = encounterError,
+                                onRetryEncounter = {
+                                    loadEncounter((dailySongs + guessSongs).map { it.sourceId })
+                                },
+                                onPlayEncounter = { idx ->
+                                    if (encounterVisible.isNotEmpty()) {
+                                        playAt(encounterVisible, idx.coerceIn(encounterVisible.indices))
                                     }
                                 },
                                 hotPlaylists = hotVisible,
@@ -3459,6 +3525,7 @@ class MainActivity : ComponentActivity() {
                                     if (query.trim().isNotEmpty()) runSearch(query, code)
                                 },
                                 hotwords = cloudHotwords,
+                                currentPlayingKey = currentPlayingKey,
                                 suggestions = run {
                                     val built = buildSuggestions(
                                         searchHistory,
@@ -3761,8 +3828,7 @@ class MainActivity : ComponentActivity() {
                                     if (playlistSongs.isNotEmpty()) playAt(playlistSongs, 0)
                                 },
                                 onPlaySong = { idx -> playAt(playlistSongs, idx) },
-                                currentPlayingKey = queue.getOrNull(currentIndex)
-                                    ?.let { it.platform + ":" + it.sourceId },
+                                currentPlayingKey = currentPlayingKey,
                                 favIds = favIds,
                                 downloadingKeys = downloadingIds,
                                 downloadedKeys = downloadedKeys,
@@ -3805,7 +3871,8 @@ class MainActivity : ComponentActivity() {
                                     doRemoveHistory(historyItems.map { it.song.sourceId }, clearAll = true)
                                 },
                                 onRetry = { loadHistory() },
-                                onBack = { screen = Screen.Mine }
+                                onBack = { screen = Screen.Mine },
+                                currentPlayingKey = currentPlayingKey
                             )
 
                             is Screen.Favorites -> FavoritesScreen(
@@ -3821,7 +3888,8 @@ class MainActivity : ComponentActivity() {
                                 onAddToPlaylist = ::openAddSheet,
                                 onRetry = { loadFavorites() },
                                 onBatchUnfav = ::removeFavBatch,
-                                onBack = { screen = Screen.Mine }
+                                onBack = { screen = Screen.Mine },
+                                currentPlayingKey = currentPlayingKey
                             )
 
                             is Screen.Settings -> SettingsScreen(
@@ -3898,7 +3966,8 @@ class MainActivity : ComponentActivity() {
                                 onDelete = ::deleteOffline,
                                 onDeleteMany = ::deleteOfflineMany,
                                 onBack = { screen = Screen.Mine },
-                                onGoSearch = { screen = Screen.Search }
+                                onGoSearch = { screen = Screen.Search },
+                                currentPlayingKey = currentPlayingKey
                             )
                             }
                         }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      启动窗口背景：近黑（与 AppTheme.OBSIDIAN.bg 同值）。
+      冷启动第一帧在 Compose 接管之前由系统绘制，必须和 AppBg 同色，
+      否则近黑界面会先闪一下系统默认的白色/浅灰窗口底。
+    -->
+    <color name="splash_background">#0B0B0C</color>
+</resources>

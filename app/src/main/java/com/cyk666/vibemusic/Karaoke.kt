@@ -4,7 +4,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -13,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import org.json.JSONArray
 
 // Karaoke renderer (dual-mode, zero backend dependency).
@@ -327,6 +327,37 @@ fun karaokeSweepClipRight(widthPx: Float, fraction: Float): Float {
     return (w * fraction.coerceIn(0f, 1f)).coerceIn(0f, w)
 }
 
+// ---- 歌词焦点：距当前行越远越淡（2026-12-04）----
+//
+// 起因：非激活行与激活行原本只差颜色（GrayMuted → InkOnDark），字号完全相同。
+// 行高恒定是对的（防抖动），但扫读时找不到焦点。主流音乐 App 的做法是
+// 「当前行高亮 + 上下按距离递减透明度」，视线自然落在当前行。
+//
+// 透明度而非字号：改字号会改行高 → 整列抖动（UI-3 已为此踩过坑）。
+// 当前行放大也用 scale 而非 fontSize（GPU 图层属性，不触发重新排版）。
+
+/** 焦点行的最高不透明度（当前行）。 */
+const val LYRIC_FOCUS_ALPHA = 1f
+
+/** 距离当前行 ≥ LYRIC_FADE_RANGE 行后的最低不透明度。 */
+const val LYRIC_FAR_ALPHA = 0.32f
+
+/** 透明度从最高降到最低所跨的行数。 */
+const val LYRIC_FADE_RANGE = 4
+
+/**
+ * Pure: 某一行的歌词不透明度，按它与当前行的距离线性衰减。
+ *
+ * @param distance 与当前行的行数差（绝对值）；0 = 当前行
+ * @return [LYRIC_FOCUS_ALPHA]（当前行）到 [LYRIC_FAR_ALPHA]（足够远）之间，
+ *         恒在 0..1 内；负数距离按 0 处理。
+ */
+fun lyricLineAlpha(distance: Int): Float {
+    if (distance <= 0) return LYRIC_FOCUS_ALPHA
+    val t = (distance.toFloat() / LYRIC_FADE_RANGE).coerceIn(0f, 1f)
+    return LYRIC_FOCUS_ALPHA + (LYRIC_FAR_ALPHA - LYRIC_FOCUS_ALPHA) * t
+}
+
 // ---- Lyrics batch: manual karaoke offset (per-song, persisted) ----
 
 /** Manual karaoke offset range: ±2s covers slow-LRC skew; step 0.1s is tappable. */
@@ -438,6 +469,8 @@ fun KaraokeLine(
     positionMs: Long,
     lineEndMs: Long,
     isActive: Boolean,
+    /** 与当前行的行数差（绝对值）；0 = 当前行。用于距离衰减透明度。 */
+    distance: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val lineStartMs = (line.timeSec * 1000).toLong()
@@ -453,11 +486,14 @@ fun KaraokeLine(
     if (!isActive) {
         // UI-3：非激活行曾用 bodyMedium，激活行用 titleMedium —— 换行时整列行高
         // 跳变、列表上下抖动。行高恒定是本意，字号层级改由颜色表达（Dim → Lit）。
+        // 2026-12-04：改用 AppType.Lyric（行高 24sp 专门为歌词定），不再吃 M3 的
+        // titleMedium —— 后者现在映射到 SectionTitle（22sp 行高），歌词需要更松的行距。
+        // 同时按 [distance] 衰减透明度（越远越淡），让视线自然落在当前行。
         Text(
             text = plain,
-            style = MaterialTheme.typography.titleMedium,
+            style = AppType.Lyric,
             color = GrayMuted,
-            modifier = modifier
+            modifier = modifier.graphicsLayer { alpha = lyricLineAlpha(distance) }
         )
         return
     }
@@ -467,7 +503,7 @@ fun KaraokeLine(
         animationSpec = tween(KARAOKE_SMOOTH_MS),
         label = "karaokeSweep"
     )
-    val style = MaterialTheme.typography.titleMedium
+    val style = AppType.Lyric
     Box(modifier = modifier.fillMaxWidth()) {
         Text(text = plain, style = style, color = GrayMuted)
         Box(

@@ -269,4 +269,46 @@ class KaraokeTest {
             prev = cur
         }
     }
+
+    // ---- lyricLineAlpha（歌词焦点距离衰减）----
+
+    @Test
+    fun lyricAlpha_currentLineIsFullyOpaque() {
+        assertEquals(1f, lyricLineAlpha(0), 0.0001f)
+        // 负距离（防御）也按当前行处理
+        assertEquals(1f, lyricLineAlpha(-3), 0.0001f)
+    }
+
+    @Test
+    fun lyricAlpha_decreasesWithDistance() {
+        var prev = lyricLineAlpha(0)
+        for (d in 1..LYRIC_FADE_RANGE) {
+            val cur = lyricLineAlpha(d)
+            assertTrue("距离 $d 应比上一档更淡", cur < prev)
+            prev = cur
+        }
+    }
+
+    @Test
+    fun lyricAlpha_farLinesClampToFloor() {
+        assertEquals(LYRIC_FAR_ALPHA, lyricLineAlpha(LYRIC_FADE_RANGE), 0.0001f)
+        // 超出衰减范围后不再继续变淡（否则远处的行会淡到看不见）
+        assertEquals(LYRIC_FAR_ALPHA, lyricLineAlpha(LYRIC_FADE_RANGE + 10), 0.0001f)
+        assertEquals(LYRIC_FAR_ALPHA, lyricLineAlpha(999), 0.0001f)
+    }
+
+    @Test
+    fun lyricAlpha_alwaysWithinValidRange() {
+        for (d in -5..50) {
+            val a = lyricLineAlpha(d)
+            assertTrue("alpha=$a 应在 0..1", a in 0f..1f)
+        }
+    }
+
+    @Test
+    fun lyricAlpha_floorIsStillReadable() {
+        // 远行不能淡到不可读：主流 App 的远行不透明度一般在 0.3 上下
+        assertTrue(LYRIC_FAR_ALPHA >= 0.25f)
+        assertTrue(LYRIC_FAR_ALPHA < LYRIC_FOCUS_ALPHA)
+    }
 }

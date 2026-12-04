@@ -66,7 +66,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,7 +76,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import coil.compose.AsyncImagePainter
+import coil.request.ImageRequest
 
 // ---- 0. Diagonal shimmer sweep (Track B3: replaces alpha-pulse placeholders).
 //
@@ -90,7 +92,7 @@ import coil.compose.AsyncImagePainter
 @Composable
 fun ShimmerBox(
     modifier: Modifier = Modifier,
-    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(8.dp),
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(Radius.sm),
     base: Color = UiMuted.copy(alpha = 0.35f),
     highlight: Color = UiInk.copy(alpha = 0.35f)
 ) {
@@ -177,70 +179,9 @@ fun AppIcon(
     }
 }
 
-// ---- 2b. CoverImage: single cover render rule (no empty holes) ----
-
-/**
- * Pure: absolute image URL for a backend path. Blank / literal "null" (the
- * backend's String.valueOf(null) legacy) → "". Relative paths (e.g. the
- * image-proxy cover for B站/酷狗 sources) get the API base prepended;
- * absolute http(s) URLs pass through unchanged (idempotent).
- */
-fun absImgUrl(path: String): String {
-    val t = path.trim()
-    if (t.isBlank() || t == "null") return ""
-    if (t.startsWith("http://") || t.startsWith("https://")) return t
-    return VibeApi.BASE_URL.trimEnd('/') + (if (t.startsWith("/")) t else "/$t")
-}
-
-/**
- * Pure: Coil model for a cover URL — null when nothing loadable. Every cover
- * render point (home gate, CoverImage, player backdrop/vinyl, artworkUri)
- * funnels through this so relative proxy paths and "null" strings never
- * reach Coil raw (2026-09-17 cover incident).
- */
-fun coverModel(coverUrl: String): String? = absImgUrl(coverUrl).ifBlank { null }
-
-/**
- * Pure: Coil model with built-in default cover — blank/unloadable URL falls
- * back to the bundled default artwork instead of null, so inline AsyncImage
- * call sites never render a gray hole. Prefer this over [coverModel] for any
- * direct AsyncImage usage; [CoverImage]/[EntryRow] already route here.
- */
-fun coverModelOrDefault(coverUrl: String): Any =
-    absImgUrl(coverUrl).ifBlank { null } ?: R.drawable.cover_default
-
-/**
- * Pure gate: only positively-loadable cover URLs count as "has cover".
- * Blank / "null" / non-http garbage is rejected; relative proxy paths count
- * (absImgUrl resolves them) — so the home gate never hides a playable cover.
- */
-fun hasCoverUrl(coverUrl: String): Boolean = absImgUrl(coverUrl).isNotBlank()
-
-/**
- * Shared cover atom: non-blank URL → Coil cover; blank → the same
- * default-note placeholder EntryRow uses (muted box + MUSIC_NOTE), never
- * an empty hole. All non-HOME cover paths go through here; HOME rows stay
- * behind the cover gate (homeVisibleSongs/homeVisiblePlaylists).
- */
-@Composable
-fun CoverImage(
-    coverUrl: String,
-    size: Dp,
-    cornerDp: Dp = 12.dp,
-    iconSize: Dp = 24.dp,
-    modifier: Modifier = Modifier
-) {
-    var failed by remember(coverUrl) { mutableStateOf(false) }
-    AsyncImage(
-        model = if (failed) R.drawable.cover_default else coverModelOrDefault(coverUrl),
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        onState = { st ->
-            if (st is AsyncImagePainter.State.Error) failed = true
-        },
-        modifier = modifier.size(size).clip(RoundedCornerShape(cornerDp))
-    )
-}
+// ---- 2b. 封面渲染规则已搬到 CoverRender.kt（absImgUrl / coverModel /
+// coverModelOrDefault / hasCoverUrl / CoverImage）——同一个完整概念，不与列表行、
+// 对话框挤在本文件里。调用方无需改动（同包、可见性不变）。 ----
 
 /** Display model for one song row: title fallback + subtitle in one place. */
 data class SongRowModel(
@@ -285,7 +226,7 @@ fun BiliBadge(modifier: Modifier = Modifier) {
         color = UiAccentSoft,
         maxLines = 1,
         modifier = modifier
-            .background(UiMuted.copy(alpha = 0.25f), RoundedCornerShape(4.dp))
+            .background(UiMuted.copy(alpha = 0.25f), RoundedCornerShape(Radius.xs))
             .padding(horizontal = 6.dp, vertical = 2.dp)
     )
 }
@@ -349,6 +290,8 @@ fun EntryRow(
     onLongClick: (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
     badge: @Composable (() -> Unit)? = null,
+    /** 这一行是否正在播放：true 时封面右下角叠一个跳动的等化器角标。 */
+    playing: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     @OptIn(ExperimentalFoundationApi::class)
@@ -369,15 +312,30 @@ fun EntryRow(
             // Blank URL and load failure both fall back to the default cover:
             // a URL that passes the gate can still 404 at the CDN.
             var failed by remember(coverUrl) { mutableStateOf(false) }
-            AsyncImage(
-                model = if (failed) R.drawable.cover_default else coverModelOrDefault(coverUrl),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                onState = { st ->
-                    if (st is AsyncImagePainter.State.Error) failed = true
-                },
-                modifier = Modifier.size(coverSize).clip(RoundedCornerShape(12.dp))
-            )
+            val ctx = LocalContext.current
+            val request = remember(coverUrl, failed, ctx) {
+                ImageRequest.Builder(ctx)
+                    .data(if (failed) R.drawable.cover_default else coverModelOrDefault(coverUrl))
+                    .crossfade(COVER_CROSSFADE_MS)
+                    .build()
+            }
+            // Box 包一层：角标要叠在封面右下角，AsyncImage 本身没有叠放槽
+            Box(modifier = Modifier.size(coverSize)) {
+                AsyncImage(
+                    model = request,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    placeholder = ColorPainter(UiSurface),
+                    // 用 onError 而非 onState：带 placeholder 的那个 AsyncImage 重载没有
+                    // onState 参数（拆成了 onLoading/onSuccess/onError），两个重载互斥。
+                    onError = { failed = true },
+                    modifier = Modifier.matchParentSize().clip(RoundedCornerShape(Radius.md))
+                )
+                PlayingBadge(
+                    playing = playing,
+                    modifier = Modifier.align(Alignment.BottomEnd)
+                )
+            }
             Spacer(Modifier.width(12.dp))
         }
         Column(modifier = Modifier.weight(1f)) {
@@ -430,7 +388,9 @@ fun SongRow(
     meta: String? = null,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
-    onOverflow: () -> Unit
+    onOverflow: () -> Unit,
+    /** 这一行是否正在播放（封面角标）。调用方用 isRowPlaying 判定后传入。 */
+    playing: Boolean = false
 ) {
     EntryRow(
         title = model.title,
@@ -440,6 +400,7 @@ fun SongRow(
         meta = meta,
         onClick = onClick,
         onLongClick = onLongClick,
+        playing = playing,
         badge = if (isBilibiliPlatform(model.platform)) {
             { BiliBadge() }
         } else {
@@ -524,7 +485,7 @@ fun MineSectionCard(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(Radius.md),
         colors = CardDefaults.cardColors(containerColor = UiSurface)
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
@@ -700,7 +661,7 @@ fun TopToast(message: String?, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.bodyMedium,
             color = UiInk,
             modifier = Modifier
-                .background(UiSurface.copy(alpha = 0.94f), RoundedCornerShape(12.dp))
+                .background(UiSurface.copy(alpha = 0.94f), RoundedCornerShape(Radius.md))
                 .padding(horizontal = 16.dp, vertical = 10.dp)
         )
     }

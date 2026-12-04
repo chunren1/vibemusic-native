@@ -148,7 +148,8 @@ fun PlaylistDetailScreen(
                             checkedIds + song.sourceId
                         }
                     },
-                    onOverflow = { songSheetFor = song }
+                    onOverflow = { songSheetFor = song },
+                    playing = isRowPlaying(playKey(song), currentPlayingKey)
                 )
             }
         }

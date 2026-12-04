@@ -28,7 +28,9 @@ fun PlaylistLocateButton(
 ) {
     val index = remember(visibleSongs, currentPlayingKey) {
         if (currentPlayingKey.isNullOrBlank()) -1
-        else visibleSongs.indexOfFirst { it.platform + ":" + it.sourceId == currentPlayingKey }
+        // 用 playKey 而非裸拼 platform + ":" + sourceId：playKey 对空 platform
+        // 按 "netease" 兜底，裸拼会让「后端漏给 platform 的行」永远定位不到。
+        else visibleSongs.indexOfFirst { playKey(it) == currentPlayingKey }
     }
     if (index < 0) return
     val scope = rememberCoroutineScope()

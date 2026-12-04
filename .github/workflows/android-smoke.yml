@@ -87,6 +87,12 @@ jobs:
       - name: Color source guard
         run: scripts/check-colors.sh
 
+      # 尺寸来源守卫：UI 层禁止裸 dp 圆角，必须走 Radius token。
+      # 起因：颜色早已收敛成 token，尺寸却还是字面量——实测圆角 13 种取值。
+      # 与颜色是同一个坑换个维度（想统一调整视觉得动 40 个文件），一并钉住。
+      - name: Dimens source guard
+        run: scripts/check-dimens.sh
+
       # ★ 验收门：全量单测必须全绿（与 release.yml 同一个任务，同一份真值）
       - name: Unit tests
         run: ./gradlew testDebugUnitTest --no-daemon

@@ -1395,6 +1395,17 @@ object VibeApi {
         return parseRandomSongs(body)
     }
 
+    /**
+     * 偶遇心动单曲：随机取歌，排除首页其他区块已展示的 sourceId。
+     *
+     * 响应结构与 personalized 相同（RecommendResult），复用 [parsePersonalized]。
+     * 2026-12-04 新增，见 [buildEncounterPath] 的注释。
+     */
+    suspend fun encounter(excludeIds: Collection<String> = emptyList()): PersonalizedResult {
+        val body = rawGet(buildEncounterPath(excludeIds))
+        return parsePersonalized(body)
+    }
+
     suspend fun recommendPlaylists(): List<RecommendPlaylist> {
         val body = rawGet("api/playlists/recommend")
         return parseRecommendPlaylists(body)

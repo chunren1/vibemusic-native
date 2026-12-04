@@ -202,4 +202,48 @@ class VisualFxTest {
         assertFalse(spectrumShouldSample(isPlaying = true, isForeground = true, audioSessionId = -3))
         assertFalse(spectrumShouldSample(isPlaying = true, isForeground = false, audioSessionId = 0))
     }
+
+    // ---- isRowPlaying（正在播放指示的真值表）----
+
+    @Test
+    fun rowPlaying_sameKeyIsPlaying() {
+        assertTrue(isRowPlaying("netease:123", "netease:123"))
+        assertTrue(isRowPlaying("qq:abc", "qq:abc"))
+    }
+
+    @Test
+    fun rowPlaying_differentKeyIsNotPlaying() {
+        assertFalse(isRowPlaying("netease:123", "netease:456"))
+        // 平台不同即使 sourceId 相同也不算同一首（跨平台换源是另一首歌）
+        assertFalse(isRowPlaying("netease:123", "qq:123"))
+    }
+
+    @Test
+    fun rowPlaying_noCurrentTrackIsNeverPlaying() {
+        assertFalse(isRowPlaying("netease:123", null))
+        assertFalse(isRowPlaying("netease:123", ""))
+        assertFalse(isRowPlaying("netease:123", "   "))
+    }
+
+    @Test
+    fun rowPlaying_blankRowKeyIsNeverPlaying() {
+        // 后端漏给 sourceId 的行不能被判成「正在播放」，否则空白行会亮角标
+        assertFalse(isRowPlaying("", "netease:123"))
+        assertFalse(isRowPlaying("   ", "netease:123"))
+    }
+
+    @Test
+    fun rowPlaying_usesPlayKeyFallbackForBlankPlatform() {
+        // playKey 对空 platform 按 netease 兜底；行键由 playKey 生成，
+        // 因此空 platform 的行在 currentPlayingKey 也是 netease:xxx 时能匹配上
+        assertEquals("netease:123", playKey("", "123"))
+        assertTrue(isRowPlaying(playKey("", "123"), "netease:123"))
+    }
+
+    @Test
+    fun eqConstants_areSane() {
+        // 柱数固定 3（主流 App 的等化器角标都是 3 根）；周期在「看得出在跳」的区间
+        assertEquals(3, EQ_BAR_COUNT)
+        assertTrue(EQ_BAR_PERIOD_MS in 300..1500)
+    }
 }

@@ -18,6 +18,11 @@ import androidx.compose.ui.unit.dp
  * （`scripts/check-file-size.sh` 只降不升），而每个 tab 是 11 行手写 `NavigationBarItem`。
  * 把整块搬进独立文件后，Activity 那边只剩一次调用，且以后加 tab 不必再动 3900 行的文件。
  *
+ * 2026-12-04：5 项 → 4 项，去掉「播放」。
+ * 网易云 / QQ 音乐 / Apple Music / Spotify 的底栏都没有「播放」——播放页是全屏浮层，
+ * 入口是迷你播放条（MiniPlayerBar）。原来「播放」tab 和迷你条指向同一个页面，功能重复，
+ * 还占掉一个 tab 位。去掉后底栏只留真正的导航目的地。
+ *
  * 选中态仍是外部传进来的下标：`screen` → tab 的映射属于导航语义，留在 Activity
  * （那里能一眼看全 `Screen` 的所有分支）。
  */
@@ -56,7 +61,7 @@ internal fun AppBottomBar(
             onClick = { onSelect(Screen.Assistant) },
             label = { Text("助手") },
             icon = {
-                // 星芒 ✦：与其它四个 tab 同族的单色矢量符号，选中金/未选中灰。
+                // 星芒 ✦：与其它 tab 同族的单色矢量符号，选中金/未选中灰。
                 // 不用卡通 IP：多色 emoji 混在单色图标组里必然违和（2026-11-11 反馈）。
                 Icon(
                     imageVector = Icons.Filled.AutoAwesome,
@@ -68,25 +73,13 @@ internal fun AppBottomBar(
         )
         NavigationBarItem(
             selected = selectedTab == 3,
-            onClick = { onSelect(Screen.Player) },
-            label = { Text("播放") },
-            icon = {
-                AppIcon(
-                    kind = AppIconKind.PLAY_CIRCLE,
-                    tint = if (selectedTab == 3) UiAccent else GrayMuted,
-                    filled = selectedTab == 3
-                )
-            }
-        )
-        NavigationBarItem(
-            selected = selectedTab == 4,
             onClick = { onSelect(Screen.Mine) },
             label = { Text("我的") },
             icon = {
                 AppIcon(
                     kind = AppIconKind.PERSON,
-                    tint = if (selectedTab == 4) UiAccent else GrayMuted,
-                    filled = selectedTab == 4
+                    tint = if (selectedTab == 3) UiAccent else GrayMuted,
+                    filled = selectedTab == 3
                 )
             }
         )

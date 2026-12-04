@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
 /**
  * 应用主题：三套深色共享同一套前景与暖金强调，只换背景/表面。
@@ -76,6 +77,46 @@ internal val Champagne = Color(0xFFF5E6C8)
 val UiScrimTop = Color(0x99000000)
 val UiScrimMid = Color(0x66000000)
 val UiScrimBottom = Color(0xCC000000)
+
+// ---- 尺寸 token（2026-12-04）----
+//
+// 为什么补：颜色早已收敛成 token 并有 check-colors.sh 守着，尺寸却还是字面量——
+// 实测圆角 13 种取值（2/3/4/8/10/12/14/16/18/20/22/26/28dp）、间距 30+ 种组合。
+// 这和当初「色板被复制 5 份」是同一个坑换个维度：想统一调整视觉得动 40 个文件。
+// check-dimens.sh 在 CI 拦新增的裸 dp 圆角/间距（照 check-colors.sh 的模式）。
+//
+// 档位按现有用量的自然聚类定，不是凭空设计：
+//   圆角 xs(4)  ← 2/3/4   进度条、徽章、指示条等「细长条」
+//        sm(8)  ← 8/10    小封面（48dp 以下）、输入框内衬
+//        md(12) ← 12/14   列表封面（52–56dp）、卡片、菜单
+//        lg(16) ← 16/18   大卡片、首页横排卡、用户卡
+//        xl(24) ← 20/22   播放页封面（28dp 由动效单独给）
+//        pill  ← 26/28    搜索框、输入框等全圆角胶囊
+//   间距 4 的倍数：xs(4) sm(8) md(12) lg(16) xl(20) xxl(24)
+
+/** 圆角档位（dp）。 */
+object Radius {
+    val xs = 4.dp
+    val sm = 8.dp
+    val md = 12.dp
+    val lg = 16.dp
+    val xl = 24.dp
+    /** 全圆角胶囊：搜索框、输入框、chip。 */
+    val pill = 28.dp
+}
+
+/** 间距档位（dp）。4 的倍数，与 Radius 同源。 */
+object Space {
+    val xs = 4.dp
+    val sm = 8.dp
+    val md = 12.dp
+    val lg = 16.dp
+    val xl = 20.dp
+    val xxl = 24.dp
+}
+
+/** 页面左右安全边距：全 App 统一的 16dp。 */
+val PagePadding = 16.dp
 
 @Composable
 internal fun appColorScheme(theme: AppTheme) = darkColorScheme(

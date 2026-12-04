@@ -145,7 +145,9 @@ fun FavoritesScreen(
     onAddToPlaylist: (Song) -> Unit = {},
     onRetry: () -> Unit = {},
     onBatchUnfav: (List<String>) -> Unit = {},
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    /** 当前播放键（platform:sourceId）；用于列表行的「正在播放」角标。 */
+    currentPlayingKey: String? = null
 ) {
     var sheetFor by remember { mutableStateOf<Song?>(null) }
     var selecting by remember { mutableStateOf(false) }
@@ -231,7 +233,8 @@ fun FavoritesScreen(
                         selecting = true
                         checkedIds = toggleSelected(checkedIds, song.sourceId)
                     },
-                    onOverflow = { sheetFor = song }
+                    onOverflow = { sheetFor = song },
+                    playing = isRowPlaying(playKey(song), currentPlayingKey)
                 )
             }
         }

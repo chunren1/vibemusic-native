@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      App 主题：继承系统 Material.NoActionBar（Compose 自己画全部 UI，不要 ActionBar），
+      只额外指定 windowBackground —— 冷启动首帧由系统直接绘制这张图，
+      Compose 接管后 Surface(AppBg) 覆盖它，用户看到的是「近黑 → 近黑」而不是白闪。
+
+      不用 Theme.SplashScreen / core-splashscreen：AGENTS.md 冻结依赖（新增需用户批准），
+      而 windowBackground 方案是 Android 原生能力，minSdk 26 已足够。
+    -->
+    <style name="Theme.VibeMusic" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash_window</item>
+    </style>
+</resources>

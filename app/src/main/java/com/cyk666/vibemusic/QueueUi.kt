@@ -236,9 +236,9 @@ fun QueueScreen(
                                 } else {
                                     MaterialTheme.colorScheme.surface
                                 },
-                                RoundedCornerShape(12.dp)
+                                RoundedCornerShape(Radius.md)
                             )
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(Radius.md))
                             .padding(start = 0.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {

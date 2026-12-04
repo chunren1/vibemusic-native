@@ -149,7 +149,9 @@ fun HistoryScreen(
     onClearAll: () -> Unit = {},
     onRetry: () -> Unit = {},
     onBatchRemove: (List<String>) -> Unit = {},
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    /** 当前播放键（platform:sourceId）；用于列表行的「正在播放」角标。 */
+    currentPlayingKey: String? = null
 ) {
     var showClearConfirm by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf<VibeApi.HistoryItem?>(null) }
@@ -231,7 +233,8 @@ fun HistoryScreen(
                             selecting = true
                             checkedIds = toggleSelected(checkedIds, song.sourceId)
                         },
-                        onOverflow = { sheetFor = item }
+                        onOverflow = { sheetFor = item },
+                        playing = isRowPlaying(playKey(song), currentPlayingKey)
                     )
                 }
             }

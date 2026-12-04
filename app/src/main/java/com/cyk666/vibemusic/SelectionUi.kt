@@ -93,7 +93,9 @@ fun SelectableSongRow(
     selecting: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    onOverflow: () -> Unit
+    onOverflow: () -> Unit,
+    /** 这一行是否正在播放（封面角标）。 */
+    playing: Boolean = false
 ) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (selecting) SelectionDot(checked)
@@ -105,6 +107,7 @@ fun SelectableSongRow(
             meta = meta,
             onClick = onClick,
             onLongClick = onLongClick,
+            playing = playing,
             badge = if (isBilibiliPlatform(model.platform)) {
                 { BiliBadge() }
             } else {

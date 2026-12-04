@@ -57,7 +57,9 @@ fun OfflineScreen(
     onDelete: (OfflineMeta) -> Unit = {},
     onDeleteMany: (List<OfflineMeta>) -> Unit = {},
     onBack: () -> Unit = {},
-    onGoSearch: () -> Unit = {}
+    onGoSearch: () -> Unit = {},
+    /** 当前播放键（platform:sourceId）；用于列表行的「正在播放」角标。 */
+    currentPlayingKey: String? = null
 ) {
     var sort by remember { mutableStateOf(OfflineSort.RECENT) }
     // 管理态是**显式**状态，不再由「选中集合非空」派生：派生写法下点掉最后一个
@@ -167,7 +169,8 @@ fun OfflineScreen(
                                     selected = selected + key
                                 }
                             },
-                            onOverflow = { sheetFor = row.meta }
+                            onOverflow = { sheetFor = row.meta },
+                            playing = isRowPlaying(playKey(row.meta.toSong()), currentPlayingKey)
                         )
                     }
                     if (!selecting) {
