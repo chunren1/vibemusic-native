@@ -3150,6 +3150,10 @@ class MainActivity : ComponentActivity() {
                                     dailyLastLoaded = ts
                                 }
                             }
+                            // 缓存也算"落地"：缓存新鲜时下面的 swrSection 不会发请求，
+                            // settled 若一直 false，「偶遇」的启动加载就永远不会触发
+                            //（2026-12-15 用户实测：每次打开都没有，只有下拉刷新才出现）。
+                            dailySettled = true
                         }
                     }
                     if (guessSongs.isEmpty()) {
@@ -3158,6 +3162,7 @@ class MainActivity : ComponentActivity() {
                                 guessSongs = it
                                 guessLastLoaded = ts
                             }
+                            guessSettled = true
                         }
                     }
                     if (hotPlaylists.isEmpty()) {
@@ -3187,7 +3192,10 @@ class MainActivity : ComponentActivity() {
             // 冷启动/切回首页时 encounterSongs 一直是空，于是长期显示「暂无推荐，下拉刷新试试」。
             // 等 daily / guess 都有结果（成功或失败）后再拉，才能带上这两块已展示的 sourceId 去重。
             LaunchedEffect(dailySettled, guessSettled) {
-                if (dailySettled && guessSettled && encounterSongs.isEmpty() && !encounterLoading) {
+                if (shouldLoadEncounter(
+                        encounterSongs.isNotEmpty(), encounterLoading, dailySettled, guessSettled
+                    )
+                ) {
                     loadEncounter(
                         excludeIds = (dailySongs + guessSongs).map { it.sourceId },
                         markLoading = false

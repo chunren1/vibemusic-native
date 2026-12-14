@@ -73,6 +73,21 @@ const val ENCOUNTER_EXCLUDE_MAX = 100
  */
 fun hasCover(song: Song): Boolean = hasCoverUrl(song.coverUrl)
 
+/**
+ * 纯函数：首页「偶遇心动单曲」的启动加载门。
+ *
+ * <p>偶遇没有自己的 SWR 入口：要等 daily / guess 都"落地"后再请求，才能把它们
+ * 已展示的 sourceId 一起排除。**"落地"包括缓存 seed**——缓存新鲜时 SWR 不会发
+ * 请求，若只把网络返回算落地，启动加载永远不会触发（2026-12-15 用户实测：
+ * 每次打开首页偶遇都空，只有下拉刷新才出现）。</p>
+ */
+fun shouldLoadEncounter(
+    hasSongs: Boolean,
+    loading: Boolean,
+    dailySettled: Boolean,
+    guessSettled: Boolean
+): Boolean = !hasSongs && !loading && dailySettled && guessSettled
+
 /** Pure: HOME-visible tracks = cover-gated, order preserved. */
 fun homeVisibleSongs(songs: List<Song>): List<Song> = songs.filter(::hasCover)
 
