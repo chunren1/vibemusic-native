@@ -61,10 +61,21 @@ class PlayDiagTest {
     }
 
     @Test
-    fun interruptionWhilePlaying_neverRetries() {
-        // 播放中被抢（wasPlayingBeforeFocusChange=true）→ 不自动补试，两种来源都是 -1
-        assertEquals(-1, nextFocusRetryIndex(playedBefore = true, retriesDone = 0, isRetryProbe = false))
-        assertEquals(-1, nextFocusRetryIndex(playedBefore = true, retriesDone = 3, isRetryProbe = true))
+    fun interruptionWhilePlaying_retriesOnShortLadder() {
+        // 2026-12-15：播放中被语音助手抢焦点（永久 LOSS，框架不回发 GAIN）→ 允许补试，
+        // 但只用前 FOCUS_RESUME_MAX_PROBES 档（3/6/12/24s），不让长打断自动抢回。
+        assertEquals(0, nextFocusRetryIndex(playedBefore = true, retriesDone = 0, isRetryProbe = false))
+        assertEquals(2, nextFocusRetryIndex(playedBefore = true, retriesDone = 2, isRetryProbe = true))
+        assertEquals(FOCUS_RESUME_MAX_PROBES - 1,
+            nextFocusRetryIndex(playedBefore = true, retriesDone = FOCUS_RESUME_MAX_PROBES - 1, isRetryProbe = true))
+    }
+
+    @Test
+    fun interruptionWhilePlaying_stopsAfterShortLadder() {
+        // 超过短阶梯 → -1（长视频/开会这类打断仍交给用户手动恢复）
+        assertEquals(-1, nextFocusRetryIndex(playedBefore = true, retriesDone = FOCUS_RESUME_MAX_PROBES, isRetryProbe = true))
+        // 短阶梯必须比"点按被拒"那套 10 分钟窗口短得多
+        assertTrue(FOCUS_RESUME_MAX_PROBES < FOCUS_RETRY_DELAYS_MS.size)
     }
 
     @Test

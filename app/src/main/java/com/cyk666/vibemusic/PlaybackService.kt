@@ -193,15 +193,27 @@ val FOCUS_RETRY_DELAYS_MS = longArrayOf(
 private const val LIBRARY_ROOT_ID = "vibemusic.library.root"
 
 /**
+ * 播放中被抢时最多补试几次（3/6/12/24s ≈ 45s 窗口）。
+ *
+ * <p>2026-12-15 调整：语音助手类 App（实测千问）用**永久焦点**做 TTS，
+ * Media3 收到 LOSS 后走 DO_NOT_PLAY 把 playWhenReady 置 false，且对端释放时
+ * 框架不会回发 GAIN —— 表现为"通知变暂停、点了没反应、要按两下"。
+ * 其他播放器会自己接上，所以这里也允许补试，但只用短阶梯：长打断（看视频、
+ * 开会）仍按旧策略交给用户手动恢复，避免"抢回别人正在播的音乐"。</p>
+ */
+const val FOCUS_RESUME_MAX_PROBES = 4
+
+/**
  * 纯函数：返回本轮应使用的阶梯下标（-1 = 不再补试）。
- * - playedBefore=true（播放中被打断）：不自动补试，等用户显式点按
+ * - playedBefore=true（播放中被打断）：只走前 [FOCUS_RESUME_MAX_PROBES] 档短阶梯
+ *   （用户的语音助手场景）；用户手动暂停仍然立即终止（见 maybeRetryDeniedPlay）
  * - isRetryProbe=false（用户点按被拒）：新的一轮，从 0 档开始
  * - isRetryProbe=true（补试探测被拒）：沿阶梯推进，用尽即 -1
  */
 fun nextFocusRetryIndex(playedBefore: Boolean, retriesDone: Int, isRetryProbe: Boolean): Int {
-    if (playedBefore) return -1
+    val limit = if (playedBefore) FOCUS_RESUME_MAX_PROBES else FOCUS_RETRY_DELAYS_MS.size
     val used = if (isRetryProbe) retriesDone else 0
-    return if (used in FOCUS_RETRY_DELAYS_MS.indices) used else -1
+    return if (used in 0 until limit) used else -1
 }
 
 /**

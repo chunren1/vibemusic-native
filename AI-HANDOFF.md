@@ -23,7 +23,7 @@ app/src/main/java/com/cyk666/vibemusic/
 
 ## 2. 现状（2026-12-01）
 
-- 版本：**3.2.2-ai（versionCode 138）**，已发布；更准确的版本以 `git tag --sort=-creatordate | head -1` 为准；
+- 版本：**3.2.3-ai（versionCode 139）**，已发布；更准确的版本以 `git tag --sort=-creatordate | head -1` 为准；
 - 测试：**1265 用例 0 失败**，`./gradlew testDebugUnitTest` 实测 **约 11 分钟**（慢是正常的，别以为挂了）；
 - 主题：**三套深色主题**（曜石暖金 / 纯黑冷银 / 暖灰铜橙），颜色走语义 token，`scripts/check-colors.sh` 在 CI 拦截裸色值；
 - 更新器：`UpdateCheck.kt` 直接请求 **GitHub 公开 release API** 与 Gitee 镜像 → **本仓必须保持公开**，转私有会让应用内更新全挂。
@@ -38,6 +38,8 @@ app/src/main/java/com/cyk666/vibemusic/
 | 返回键收敛到 `mainBackTarget()`（Screen.kt 纯函数） | 播放页曾被当成 tab，返回直接 finish；歌单详情写死回管理页，从「我的」进去会落错地方 |
 | 「偶遇心动单曲」加了启动加载（等 daily/guess 落地后请求） | 之前只有下拉刷新才请求，冷启动长期显示「暂无推荐」 |
 | 播放页背景全出血 + `clipToBounds` | 底部会露出封面模糊色带（系统栏透明） |
+| 品牌色回到 `#FF5C1A` 亮橙，图标重做为"音符+波形" | 3.2.0 的铜色 `#C97B4A` 用户判定"土黄像屎"；图标为单色平涂、黑底、48px 可读 |
+| 播放中被语音助手抢焦点：允许**短阶梯**补试（3/6/12/24s） | 千问等用永久焦点做 TTS，Media3 不回发 GAIN，此前策略 `playedBefore → -1` 导致"按两下才响" |
 
 ## 3. 雷区
 
