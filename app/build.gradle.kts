@@ -12,8 +12,8 @@ android {
         applicationId = "com.cyk666.vibemusic"
         minSdk = 26
         targetSdk = 35
-        versionCode = 137
-        versionName = "3.2.1-ai"
+        versionCode = 138
+        versionName = "3.2.2-ai"
     }
 
     val wantsRelease = gradle.startParameter.taskNames.any {

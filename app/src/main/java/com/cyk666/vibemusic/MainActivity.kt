@@ -241,21 +241,18 @@ class MainActivity : ComponentActivity() {
             // 单 Activity + 手写导航没有返回栈，不拦的话 Settings/History/Favorites/
             // Playlists/PlaylistDetail/Queue/Offline/Login 里按返回会直接 finish。
             // 5 个 tab 不在此拦截——按返回退出 App 是符合预期的。
-            val tabScreens = remember {
-                setOf<Screen>(Screen.Discover, Screen.Search, Screen.Assistant, Screen.Player, Screen.Mine)
-            }
-            BackHandler(enabled = screen !in tabScreens) {
-                screen = when (screen) {
-                    is Screen.PlaylistDetail -> Screen.Playlists
-                    is Screen.Queue -> Screen.Player
-                    // 登录页的返回要和标题栏的返回一致：回被踢出去的那一页
-                    is Screen.Login -> loginReturnTo
-                    else -> Screen.Mine
-                }
-            }
             // Phase 10: where the user came from before entering Player, so
             // swipe-down-close returns to the previous tab (default Search).
             var playerOrigin by remember { mutableStateOf<Screen>(Screen.Search) }
+            // 歌单详情的来源：从「我的」内的歌单卡片直接点开，还是从歌单管理页点开。
+            // 返回键与页面左上返回都回这里，而不是写死管理页。
+            var playlistOrigin by remember { mutableStateOf<Screen>(Screen.Playlists) }
+            // 返回目标由 mainBackTarget 统一决定（纯函数，见 Screen.kt）：
+            // 播放页回来源页而不是退出 App；歌单详情回进入时的那一页。
+            val backTarget = mainBackTarget(screen, playerOrigin, playlistOrigin, loginReturnTo)
+            BackHandler(enabled = backTarget != null) {
+                backTarget?.let { screen = it }
+            }
             // Blank on launch: no auto-search (see shouldAutoSearchOnLaunch);
             // the empty state shows history chips + hotwords + 猜你喜欢.
             var query by remember { mutableStateOf("") }
@@ -402,6 +399,10 @@ class MainActivity : ComponentActivity() {
             var dailySongs by remember { mutableStateOf(listOf<Song>()) }
             var dailyReason by remember { mutableStateOf("") }
             var dailyLoading by remember { mutableStateOf(false) }
+            // daily / guess 是否已经跑完一轮（成功或失败）：偶遇的加载要等它们落地，
+            // 才能拿「已展示的 sourceId」去重（见下方的偶遇启动 LaunchedEffect）。
+            var dailySettled by remember { mutableStateOf(false) }
+            var guessSettled by remember { mutableStateOf(false) }
             var dailyError by remember { mutableStateOf<String?>(null) }
             var guessSongs by remember { mutableStateOf(listOf<Song>()) }
             var guessLoading by remember { mutableStateOf(false) }
@@ -1660,6 +1661,7 @@ class MainActivity : ComponentActivity() {
                         }
                     } finally {
                         dailyLoading = false
+                        dailySettled = true
                         onDone()
                     }
                 }
@@ -1685,6 +1687,7 @@ class MainActivity : ComponentActivity() {
                         }
                     } finally {
                         guessLoading = false
+                        guessSettled = true
                         onDone()
                     }
                 }
@@ -2099,6 +2102,8 @@ class MainActivity : ComponentActivity() {
                 recommendImportId = pl.id
                 val transient = recommendToPlaylist(pl)
                 loadRecommendSongs(pl.id, transient)
+                // 首页「推荐歌单」进来的详情，返回回首页，而不是落进我的歌单管理页。
+                playlistOrigin = Screen.Discover
                 screen = Screen.PlaylistDetail(transient)
             }
 
@@ -2129,6 +2134,8 @@ class MainActivity : ComponentActivity() {
                     if (opened != null) {
                         recommendImportId = null
                         loadSongs(opened)
+                        // 由「加入我的歌单」导入后落到的是我的歌单，返回回「我的」。
+                        playlistOrigin = Screen.Mine
                         screen = Screen.PlaylistDetail(opened)
                     } else {
                         recommendImportId = null
@@ -3176,6 +3183,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            // 「偶遇心动单曲」没有自己的 SWR 入口：此前只有下拉刷新（loadDiscover）才会请求，
+            // 冷启动/切回首页时 encounterSongs 一直是空，于是长期显示「暂无推荐，下拉刷新试试」。
+            // 等 daily / guess 都有结果（成功或失败）后再拉，才能带上这两块已展示的 sourceId 去重。
+            LaunchedEffect(dailySettled, guessSettled) {
+                if (dailySettled && guessSettled && encounterSongs.isEmpty() && !encounterLoading) {
+                    loadEncounter(
+                        excludeIds = (dailySongs + guessSongs).map { it.sourceId },
+                        markLoading = false
+                    )
+                }
+            }
+
             LaunchedEffect(screen, cacheTick) {
                 if (screen is Screen.Mine || screen is Screen.Settings) {
                     val bytes = withContext(Dispatchers.IO) {
@@ -3755,6 +3774,7 @@ class MainActivity : ComponentActivity() {
                                 onSelectPlaylist = { pl ->
                                     recommendImportId = null
                                     loadSongs(pl)
+                                    playlistOrigin = Screen.Mine
                                     screen = Screen.PlaylistDetail(pl)
                                 },
                                 onCreatePlaylist = ::createPlaylistAction,
@@ -3794,6 +3814,7 @@ class MainActivity : ComponentActivity() {
                                 onSelectPlaylist = { pl ->
                                     recommendImportId = null
                                     loadSongs(pl)
+                                    playlistOrigin = Screen.Playlists
                                     screen = Screen.PlaylistDetail(pl)
                                 },
                                 onCreatePlaylist = ::createPlaylistAction,
@@ -3820,7 +3841,7 @@ class MainActivity : ComponentActivity() {
                                     if (isRecommendDetail(cur, rid)) loadRecommendSongs(rid.orEmpty(), cur)
                                     else loadSongs(cur)
                                 },
-                                onBack = { screen = Screen.Playlists },
+                                onBack = { screen = playlistOrigin },
                                 onGoSearch = { screen = Screen.Search },
                                 onPlayAll = {
                                     if (playlistSongs.isNotEmpty()) playAt(playlistSongs, 0)

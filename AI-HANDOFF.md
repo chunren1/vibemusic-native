@@ -23,8 +23,8 @@ app/src/main/java/com/cyk666/vibemusic/
 
 ## 2. 现状（2026-12-01）
 
-- 版本：**3.2.1-ai（versionCode 137）**，已发布；更准确的版本以 `git tag --sort=-creatordate | head -1` 为准；
-- 测试：**1261 用例 0 失败**，`./gradlew testDebugUnitTest` 实测 **约 11 分钟**（慢是正常的，别以为挂了）；
+- 版本：**3.2.2-ai（versionCode 138）**，已发布；更准确的版本以 `git tag --sort=-creatordate | head -1` 为准；
+- 测试：**1265 用例 0 失败**，`./gradlew testDebugUnitTest` 实测 **约 11 分钟**（慢是正常的，别以为挂了）；
 - 主题：**三套深色主题**（曜石暖金 / 纯黑冷银 / 暖灰铜橙），颜色走语义 token，`scripts/check-colors.sh` 在 CI 拦截裸色值；
 - 更新器：`UpdateCheck.kt` 直接请求 **GitHub 公开 release API** 与 Gitee 镜像 → **本仓必须保持公开**，转私有会让应用内更新全挂。
 
@@ -35,6 +35,9 @@ app/src/main/java/com/cyk666/vibemusic/
 | 颜色收敛为语义 token + `check-colors.sh` | 之前 5 份私有色板、29 处裸色值，加主题时一半界面不跟着变 |
 | 播放链路新增"重试前清缓存" | 缓存按 URL 存，文件换了会读到旧片段（"拖到中间整首废"） |
 | 后端流地址新增 `X-File-Version` 响应头 | 预留给客户端做缓存键，**尚未接入 URL**，别以为是死代码 |
+| 返回键收敛到 `mainBackTarget()`（Screen.kt 纯函数） | 播放页曾被当成 tab，返回直接 finish；歌单详情写死回管理页，从「我的」进去会落错地方 |
+| 「偶遇心动单曲」加了启动加载（等 daily/guess 落地后请求） | 之前只有下拉刷新才请求，冷启动长期显示「暂无推荐」 |
+| 播放页背景全出血 + `clipToBounds` | 底部会露出封面模糊色带（系统栏透明） |
 
 ## 3. 雷区
 

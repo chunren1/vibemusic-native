@@ -71,6 +71,32 @@ fun loginReturnTarget(from: Screen): Screen = when (from) {
     else -> from
 }
 
+/**
+ * 系统返回键的目标。null = 交回系统（tab 页退出 App 是预期）。
+ *
+ * 2026-12-15 用户实测两条导航问题：
+ * ① 播放页被当成 tab（`screen in tabScreens`），返回键直接 finish，要求回到进入前的页面；
+ * ② 歌单详情的返回写死 `Screen.Playlists`，从「我的」点进去会落到歌单管理页，
+ *    应回到进入时的来源页。
+ * 于是把"返回去哪"收敛成纯函数，由调用方提供 playerOrigin / playlistOrigin。
+ */
+fun mainBackTarget(
+    screen: Screen,
+    playerOrigin: Screen,
+    playlistOrigin: Screen,
+    loginReturnTo: Screen
+): Screen? = when (screen) {
+    // tab 页：退出 App
+    Screen.Discover, Screen.Search, Screen.Assistant, Screen.Mine -> null
+    // 全屏播放浮层：回到进入前那一页，绝不 finish
+    Screen.Player -> playerOrigin
+    Screen.Queue -> Screen.Player
+    is Screen.PlaylistDetail -> playlistOrigin
+    is Screen.Login -> loginReturnTo
+    // 设置 / 历史 / 收藏 / 离线 / 歌单管理：二级页统一回「我的」
+    else -> Screen.Mine
+}
+
 private fun esc(s: String): String =
     s.replace("%", SCREEN_PCT_ESC).replace(SCREEN_SEP, SCREEN_SEP_ESC)
 
