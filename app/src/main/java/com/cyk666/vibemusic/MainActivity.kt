@@ -3557,13 +3557,11 @@ class MainActivity : ComponentActivity() {
                             )
 
                             is Screen.Player -> PlayerScreen(
-                                // Edge-to-edge: consume only the bottom bar
-                                // inset here; the top status inset is handled
-                                // inside PlayerScreen (statusBarsPadding on the
-                                // top bar over a full-bleed Obsidian backdrop).
-                                modifier = Modifier.fillMaxSize().padding(
-                                    bottom = innerPadding.calculateBottomPadding()
-                                ),
+                                // 播放页自己拥有整块屏幕：背景全出血，四边 inset 由页面内部
+                                // 用 statusBarsPadding / navigationBarsPadding 让位。
+                                // 曾经在这里用 padding 收掉底栏高度，但模糊层按父容器尺寸铺、
+                                // 28px 高斯模糊会向外扩散，加上系统栏透明，底部就露出一条封面色带。
+                                modifier = Modifier.fillMaxSize(),
                                 queue = queue,
                                 currentIndex = currentIndex,
                                 isPlaying = isPlaying,

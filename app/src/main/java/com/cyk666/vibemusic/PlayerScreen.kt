@@ -40,6 +40,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -485,7 +487,11 @@ fun PlayerScreen(
 
     Box(modifier = modifier.fillMaxSize().background(AppBg)) {
         // Static blurred backdrop (composed once per song — never spins).
-        PlayerBackdrop(coverUrl = coverUrl)
+        // clipToBounds：28px RenderEffect 会把边缘颜色向外扩散，不裁就会溢出到
+        // 系统导航栏所在的那一条（配上下方透明系统栏，看起来就是"底部有块透明的"）。
+        Box(modifier = Modifier.matchParentSize().clipToBounds()) {
+            PlayerBackdrop(coverUrl = coverUrl)
+        }
         Box(
             modifier = Modifier.matchParentSize().background(
                 Brush.verticalGradient(
@@ -505,7 +511,7 @@ fun PlayerScreen(
         ) { v ->
             if (v == PlayerView.LYRICS && song != null) {
             Column(
-                modifier = Modifier.fillMaxSize().statusBarsPadding()
+                modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                     .padding(horizontal = 24.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -733,7 +739,7 @@ fun PlayerScreen(
             val compactHeight =
                 LocalConfiguration.current.screenHeightDp < PLAYER_COMPACT_HEIGHT_DP
             Column(
-                modifier = Modifier.fillMaxSize().statusBarsPadding()
+                modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                     .padding(horizontal = 24.dp, vertical = 12.dp)
                     .then(
                         if (compactHeight) Modifier.verticalScroll(rememberScrollState())
