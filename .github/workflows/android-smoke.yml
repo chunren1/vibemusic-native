@@ -14,6 +14,10 @@ name: android-smoke
 on:
   workflow_dispatch:
   push:
+    # tag 只由 release.yml 管：否则打 tag 会同时触发一条 android-smoke，
+    # 和发版里的 testgate 重复（2026-12-15 清理重复单测）。
+    tags-ignore:
+      - '**'
     paths:
       - '.github/workflows/android-smoke.yml'
       - '.github/workflows/release.yml'
