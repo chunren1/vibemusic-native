@@ -120,11 +120,23 @@ fun formatStartupLine(
     return sb.toString()
 }
 
-/** 环形缓冲用的紧凑版（PlayDiag 存短码）。 */
+/** 紧凑码表：appCreate 与 activityCreate 不能都缩成 a（会混淆），给固定短码。 */
+val STARTUP_SHORT_CODES = mapOf(
+    "appCreate" to "app",
+    "activityCreate" to "act",
+    "contentSet" to "cs",
+    "firstFrame" to "ff",
+    "daily" to "d",
+    "guess" to "g",
+    "hot" to "h",
+    "encounter" to "e"
+)
+
+/** 环形缓冲用的紧凑版（PlayDiag 存短码，如 "app132,act200,d900"）。 */
 fun compactStartup(
     marks: Map<String, Long>,
     processStartUptimeMs: Long,
     order: List<String>
 ): String = order.mapNotNull { n ->
-    marks[n]?.let { n.take(1) + sinceProcessStartMs(it, processStartUptimeMs) }
+    marks[n]?.let { (STARTUP_SHORT_CODES[n] ?: n.take(1)) + sinceProcessStartMs(it, processStartUptimeMs) }
 }.joinToString(",")

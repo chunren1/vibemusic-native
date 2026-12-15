@@ -50,7 +50,13 @@ class StartupTraceTest {
     fun compactStartupUsesOneLetterCodes() {
         val order = listOf("appCreate", "daily", "encounter")
         val marks = linkedMapOf("appCreate" to 1100L, "daily" to 1900L, "encounter" to 2400L)
-        assertEquals("a100,d900,e1400", compactStartup(marks, 1000L, order))
+        // 2026-12-15：appCreate / activityCreate 不能都缩成 a（会混淆），改为固定短码
+        assertEquals("app100,d900,e1400", compactStartup(marks, 1000L, order))
+        val both = linkedMapOf("appCreate" to 1132L, "activityCreate" to 1200L)
+        assertEquals(
+            "app132,act200",
+            compactStartup(both, 1000L, listOf("appCreate", "activityCreate"))
+        )
     }
 
     @Test
