@@ -175,15 +175,19 @@ class MainActivity : ComponentActivity() {
             )
         )
         StartupTrace.mark("contentSet")
-        // 首帧：decorView 第一次 onDraw 即首帧呈现，记下后立刻摘掉监听
-        val startupDrawListener = object : android.view.ViewTreeObserver.OnDrawListener {
-            override fun onDraw() {
-                StartupTrace.mark("firstFrame")
-                window.decorView.viewTreeObserver.removeOnDrawListener(this)
-                StartupTrace.dumpIfReady(this@MainActivity, "firstFrame")
+        // 首帧打点：用 Choreographer 的下一帧回调（UI 线程），不再往 decorView 挂
+        // OnDrawListener。2026-12-15 线上反馈更新后"看到启动图就闪退"，优先摘掉
+        // 这个最可疑的启动路径钩子，打点本身全部 try/catch 兜底。
+        try {
+            android.view.Choreographer.getInstance().postFrameCallback {
+                try {
+                    StartupTrace.mark("firstFrame")
+                    StartupTrace.dumpIfReady(this@MainActivity, "firstFrame")
+                } catch (_: Throwable) {
+                }
             }
+        } catch (_: Throwable) {
         }
-        window.decorView.viewTreeObserver.addOnDrawListener(startupDrawListener)
         setContent {
             val context = LocalContext.current
             val scope = rememberCoroutineScope()

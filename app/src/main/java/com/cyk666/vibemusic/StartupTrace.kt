@@ -40,20 +40,28 @@ object StartupTrace {
 
     /** VibeApp.onCreate 调用一次：记下进程启动时刻与 appCreate。 */
     fun begin() {
-        if (began) return
-        began = true
-        processStartUptime = try {
-            Process.getStartUptimeMillis()
+        try {
+            if (began) return
+            began = true
+            processStartUptime = try {
+                Process.getStartUptimeMillis()
+            } catch (_: Throwable) {
+                0L
+            }
+            mark("appCreate")
         } catch (_: Throwable) {
-            0L
         }
-        mark("appCreate")
     }
 
-    /** 第一次调用为准（重复调用忽略）。 */
+    /** 第一次调用为准（重复调用忽略）。任何异常都吞掉：打点绝不参与启动路径。 */
     fun mark(name: String) {
-        if (marks.containsKey(name)) return
-        marks[name] = SystemClock.uptimeMillis()
+        try {
+            synchronized(marks) {
+                if (marks.containsKey(name)) return
+                marks[name] = SystemClock.uptimeMillis()
+            }
+        } catch (_: Throwable) {
+        }
     }
 
     /**
@@ -64,14 +72,15 @@ object StartupTrace {
         if (dumped) return
         dumped = true
         try {
+            val snapshot = synchronized(marks) { LinkedHashMap(marks) }
             val line = formatStartupLine(
-                marks = marks,
+                marks = snapshot,
                 processStartUptimeMs = processStartUptime,
                 nowUptimeMs = SystemClock.uptimeMillis(),
                 order = ORDER
             )
             Log.i(TAG, line + if (reason.isNotBlank()) " (via " + reason + ")" else "")
-            PlayDiag.observe(context, "startup " + compactStartup(marks, processStartUptime, ORDER))
+            PlayDiag.observe(context, "startup " + compactStartup(snapshot, processStartUptime, ORDER))
         } catch (_: Throwable) {
             // 打点永远不能影响启动路径
         }
