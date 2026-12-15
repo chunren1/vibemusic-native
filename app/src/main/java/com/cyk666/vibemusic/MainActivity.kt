@@ -3185,21 +3185,27 @@ class MainActivity : ComponentActivity() {
                         hotPlaylists.isNotEmpty(), hotLastLoaded,
                         HotspotSection.HOT, hotLoading
                     ) { mark, bg -> loadHot(mark, bg) }
+                    // 偶遇与上面三路并发：排除列表只用此刻已知的 daily/guess ids
+                    // （通常是缓存 seed）。等它们落地再串行会把首屏拖到最坏 4.9s。
+                    if (shouldLoadEncounterOnEnter(encounterSongs.isNotEmpty(), encounterLoading)) {
+                        loadEncounter(
+                            excludeIds = (dailySongs + guessSongs).map { it.sourceId },
+                            markLoading = true
+                        )
+                    }
                 }
             }
 
-            // 「偶遇心动单曲」没有自己的 SWR 入口：此前只有下拉刷新（loadDiscover）才会请求，
-            // 冷启动/切回首页时 encounterSongs 一直是空，于是长期显示「暂无推荐，下拉刷新试试」。
-            // 等 daily / guess 都有结果（成功或失败）后再拉，才能带上这两块已展示的 sourceId 去重。
+            // 首次无缓存时偶遇先不带排除发出；daily/guess 落地后若与它们重复，
+            // 静默重拉一次（带排除列表）把重复换掉。缓存命中时 ids 一开始就有，不会重叠。
             LaunchedEffect(dailySettled, guessSettled) {
-                if (shouldLoadEncounter(
-                        encounterSongs.isNotEmpty(), encounterLoading, dailySettled, guessSettled
+                if (!dailySettled || !guessSettled) return@LaunchedEffect
+                val others = (dailySongs + guessSongs).map { it.sourceId }
+                if (shouldReloadEncounter(
+                        encounterSongs.map { it.sourceId }, others, encounterLoading
                     )
                 ) {
-                    loadEncounter(
-                        excludeIds = (dailySongs + guessSongs).map { it.sourceId },
-                        markLoading = false
-                    )
+                    loadEncounter(excludeIds = others, markLoading = false)
                 }
             }
 

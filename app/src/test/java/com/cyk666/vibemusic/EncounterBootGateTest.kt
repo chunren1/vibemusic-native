@@ -5,29 +5,36 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 首页「偶遇心动单曲」的启动加载门。
+ * 首页「偶遇心动单曲」的并发加载规则（2026-12-15 性能改造）。
  *
- * 2026-12-15 用户实测：每次打开首页偶遇区块都空，只有下拉刷新才出现。
- * 根因是缓存新鲜时 SWR 不发请求 → daily/guess 的 settled 一直 false →
- * 依赖它们的启动加载永远不触发。这里把门钉死：**缓存落地也算 settled**。
+ * 旧流程要等 daily / guess 都落地后才发偶遇请求 → 首屏最坏 3.5s + 1.4s ≈ 4.9s。
+ * 新规则：
+ * ① 进入首页立刻并发请求（排除列表用当前已知的缓存 ids）；
+ * ② 首次无缓存时可能和 daily/guess 重复 → 它们回来后重叠加静默重拉。
  */
 class EncounterBootGateTest {
 
     @Test
-    fun loadsWhenBothSettledAndEmpty() {
-        assertTrue(shouldLoadEncounter(hasSongs = false, loading = false, dailySettled = true, guessSettled = true))
+    fun loadsImmediatelyWhenEmpty() {
+        assertTrue(shouldLoadEncounterOnEnter(hasSongs = false, loading = false))
     }
 
     @Test
-    fun waitsForBothSections() {
-        assertFalse(shouldLoadEncounter(false, false, dailySettled = true, guessSettled = false))
-        assertFalse(shouldLoadEncounter(false, false, dailySettled = false, guessSettled = true))
-        assertFalse(shouldLoadEncounter(false, false, dailySettled = false, guessSettled = false))
+    fun skipsWhenAlreadyHaveSongsOrLoading() {
+        assertFalse(shouldLoadEncounterOnEnter(hasSongs = true, loading = false))
+        assertFalse(shouldLoadEncounterOnEnter(hasSongs = false, loading = true))
     }
 
     @Test
-    fun skipsWhenAlreadyLoadedOrLoading() {
-        assertFalse(shouldLoadEncounter(hasSongs = true, loading = false, dailySettled = true, guessSettled = true))
-        assertFalse(shouldLoadEncounter(hasSongs = false, loading = true, dailySettled = true, guessSettled = true))
+    fun reloadsOnlyWhenOverlapAndIdle() {
+        val enc = listOf("a", "b")
+        val dup = listOf("b", "c")
+        val disjoint = listOf("x", "y")
+        assertTrue(shouldReloadEncounter(enc, dup, loading = false))
+        assertFalse(shouldReloadEncounter(enc, disjoint, loading = false))
+        assertFalse(shouldReloadEncounter(enc, dup, loading = true))
+        assertFalse(shouldReloadEncounter(emptyList(), dup, loading = false))
+        // 空/空白 id 不算重叠（防止把无 id 的歌当重复）
+        assertFalse(shouldReloadEncounter(listOf("", "  "), listOf("", " "), loading = false))
     }
 }

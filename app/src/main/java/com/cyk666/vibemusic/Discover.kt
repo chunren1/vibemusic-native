@@ -74,19 +74,30 @@ const val ENCOUNTER_EXCLUDE_MAX = 100
 fun hasCover(song: Song): Boolean = hasCoverUrl(song.coverUrl)
 
 /**
- * 纯函数：首页「偶遇心动单曲」的启动加载门。
+ * 纯函数：进入首页时是否立刻并发请求「偶遇心动单曲」。
  *
- * <p>偶遇没有自己的 SWR 入口：要等 daily / guess 都"落地"后再请求，才能把它们
- * 已展示的 sourceId 一起排除。**"落地"包括缓存 seed**——缓存新鲜时 SWR 不会发
- * 请求，若只把网络返回算落地，启动加载永远不会触发（2026-12-15 用户实测：
- * 每次打开首页偶遇都空，只有下拉刷新才出现）。</p>
+ * <p>2026-12-15 性能改造：旧流程等 daily/guess 都"落地"才发偶遇请求，首屏最坏
+ * 3.5s + 1.4s ≈ 4.9s。现在立刻并发，排除列表只用此刻已知的缓存 ids；首次无缓存
+ * 可能重复，由 [shouldReloadEncounter] 在 daily/guess 回来后补一次静默重拉。</p>
  */
-fun shouldLoadEncounter(
-    hasSongs: Boolean,
-    loading: Boolean,
-    dailySettled: Boolean,
-    guessSettled: Boolean
-): Boolean = !hasSongs && !loading && dailySettled && guessSettled
+fun shouldLoadEncounterOnEnter(hasSongs: Boolean, loading: Boolean): Boolean =
+    !hasSongs && !loading
+
+/** 纯函数：偶遇结果与 daily/guess 有重叠（空/空白 id 不算）。 */
+fun encounterOverlaps(encounterIds: Collection<String>, otherIds: Collection<String>): Boolean =
+    encounterIds.any { it.isNotBlank() && it in otherIds }
+
+/**
+ * 纯函数：daily/guess 落地后是否需要静默重拉偶遇。
+ * 仅在「已有偶遇结果、与其它区块重叠、当前不在请求中」时为 true。
+ */
+fun shouldReloadEncounter(
+    encounterIds: Collection<String>,
+    otherIds: Collection<String>,
+    loading: Boolean
+): Boolean = !loading && encounterIds.isNotEmpty() &&
+    encounterIds.any { it.isNotBlank() } &&
+    encounterOverlaps(encounterIds, otherIds)
 
 /** Pure: HOME-visible tracks = cover-gated, order preserved. */
 fun homeVisibleSongs(songs: List<Song>): List<Song> = songs.filter(::hasCover)
