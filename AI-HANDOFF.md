@@ -53,6 +53,10 @@ app/src/main/java/com/cyk666/vibemusic/
 
 ## 4. 命令（含耗时）
 
+冷启动打点（B3）：`adb logcat -s VibeStartup` 输出一行
+`appCreate=… activityCreate=… contentSet=… firstFrame=… daily=… guess=… hot=… encounter=… total=…`，
+同时进 PlayDiag 环形缓冲（短码 `startup a100,d900,…`）。打点入口在 `StartupTrace.kt`。
+
 ```bash
 ./gradlew testDebugUnitTest --no-daemon   # 约 11 分钟，必须全绿
 ./gradlew assembleDebug --no-daemon       # 约 2 分钟

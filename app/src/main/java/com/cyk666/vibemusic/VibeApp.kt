@@ -28,6 +28,8 @@ class VibeApp : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        // 冷启动打点第一个点（进程内最早能拿到的时间）
+        StartupTrace.begin()
         initBugly()
     }
 

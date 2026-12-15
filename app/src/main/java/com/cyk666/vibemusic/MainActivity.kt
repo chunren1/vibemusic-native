@@ -157,6 +157,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 冷启动打点：Activity 入口（appCreate 在 VibeApp.onCreate 已记）
+        StartupTrace.mark("activityCreate")
         // 只在「首次创建」时取 intent：进程被杀后从最近任务回来，系统会拿**原来那个**
         // VIEW intent 重新创建 Activity，于是微信那条一次性 content:// 授权早就失效，
         // 又被当成新请求重播一次 → 每次进 App 都弹「这个音频文件播放失败」。
@@ -172,6 +174,16 @@ class MainActivity : ComponentActivity() {
                 android.graphics.Color.TRANSPARENT
             )
         )
+        StartupTrace.mark("contentSet")
+        // 首帧：decorView 第一次 onDraw 即首帧呈现，记下后立刻摘掉监听
+        val startupDrawListener = object : android.view.ViewTreeObserver.OnDrawListener {
+            override fun onDraw() {
+                StartupTrace.mark("firstFrame")
+                window.decorView.viewTreeObserver.removeOnDrawListener(this)
+                StartupTrace.dumpIfReady(this@MainActivity, "firstFrame")
+            }
+        }
+        window.decorView.viewTreeObserver.addOnDrawListener(startupDrawListener)
         setContent {
             val context = LocalContext.current
             val scope = rememberCoroutineScope()
@@ -3139,6 +3151,18 @@ class MainActivity : ComponentActivity() {
                     load(false, true)
                 }
             }
+            // 冷启动打点：首页四区块首次拿到内容的时刻（纯观察，不改任何行为）
+            LaunchedEffect(
+                dailySongs.isNotEmpty(), guessSongs.isNotEmpty(),
+                hotPlaylists.isNotEmpty(), encounterSongs.isNotEmpty()
+            ) {
+                if (dailySongs.isNotEmpty()) StartupTrace.mark("daily")
+                if (guessSongs.isNotEmpty()) StartupTrace.mark("guess")
+                if (hotPlaylists.isNotEmpty()) StartupTrace.mark("hot")
+                if (encounterSongs.isNotEmpty()) StartupTrace.mark("encounter")
+                StartupTrace.dumpWhenSectionsReady(context)
+            }
+
             LaunchedEffect(screen) {
                 if (screen is Screen.Discover && !discoverRefreshing) {
                     if (dailySongs.isEmpty()) {
