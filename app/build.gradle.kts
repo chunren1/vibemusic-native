@@ -12,8 +12,8 @@ android {
         applicationId = "com.cyk666.vibemusic"
         minSdk = 26
         targetSdk = 35
-        versionCode = 142
-        versionName = "3.2.6-ai"
+        versionCode = 143
+        versionName = "3.2.7-ai"
     }
 
     val wantsRelease = gradle.startParameter.taskNames.any {
@@ -81,6 +81,13 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            all {
+                // Robolectric 在测试**运行时**自己下载 nativeruntime-dist-compat；
+                // GitHub Actions 共享出口打 Maven Central 频繁 429（3.2.6 连续三次发版失败）。
+                // 指到阿里云镜像（同一份 jar，HTTP 200 已验证），避免 CI 被上游限流卡住。
+                it.systemProperty("robolectric.dependency.repo.url", "https://maven.aliyun.com/repository/public")
+                it.systemProperty("robolectric.dependency.repo.id", "aliyun")
+            }
         }
     }
 }
