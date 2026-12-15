@@ -368,7 +368,8 @@ fun PlayerScreen(
     onToggleFav: () -> Unit = {},
     sleepActive: Boolean = false,
     audioSessionId: Int = 0,
-    onOpenSearch: () -> Unit = {}
+    onOpenSearch: () -> Unit = {},
+    onFindSimilar: () -> Unit = {}
 ) {
     val song = queue.getOrNull(currentIndex)
     // UI-3：过滤只在歌词变化时做一次。原实现每次重组都新建 List + 全表 filterNot，
@@ -663,6 +664,13 @@ fun PlayerScreen(
                         AppIcon(AppIconKind.ADD, InkOnDark)
                     }
                     FindAlternativesButton(onFindAlternatives)
+                    IconButton(
+                        onClick = onFindSimilar,
+                        enabled = true,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        AppIcon(AppIconKind.EXPLORE, InkOnDark, contentDescription = "相似歌曲")
+                    }
                     IconButton(
                         onClick = onDownloadCurrent,
                         enabled = !downloadingCurrent,

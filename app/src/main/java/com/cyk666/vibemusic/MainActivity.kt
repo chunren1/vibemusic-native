@@ -1917,6 +1917,8 @@ class MainActivity : ComponentActivity() {
             var pendingAddSong by remember { mutableStateOf<Song?>(null) }
             // 「其他版本」弹层：原版没有可播资源时用户主动打开（状态与请求在 AlternativesHost 内）
             var altSheetSong by remember { mutableStateOf<Song?>(null) }
+            // 相似歌曲弹层（A1）：非空时显示 SimilarHost
+            var similarSheetSong by remember { mutableStateOf<Song?>(null) }
             var addBusy by remember { mutableStateOf(false) }
 
             fun openAddSheet(song: Song) {
@@ -3738,6 +3740,9 @@ class MainActivity : ComponentActivity() {
                                 onFindAlternatives = {
                                     altSheetSong = queue.getOrNull(currentIndex)
                                 },
+                                onFindSimilar = {
+                                    similarSheetSong = queue.getOrNull(currentIndex)
+                                },
                                 onOpenQueue = { screen = Screen.Queue },
                                 playMode = playModeState.mode,
                                 onCycleMode = ::cyclePlayMode,
@@ -4053,6 +4058,16 @@ class MainActivity : ComponentActivity() {
                                 altSheetSong = null
                                 playAt(listOf(c.toSong()), 0)
                                 showError("正在播放其他版本：" + c.artists.ifBlank { c.platform })
+                            }
+                        )
+                    }
+                    similarSheetSong?.let { target ->
+                        SimilarHost(
+                            song = target,
+                            onDismiss = { similarSheetSong = null },
+                            onPlay = { list, idx ->
+                                similarSheetSong = null
+                                playAt(list, idx)
                             }
                         )
                     }
