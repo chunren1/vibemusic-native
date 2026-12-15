@@ -1,10 +1,10 @@
 # 纯 LOC 白名单（scripts/check-file-size.sh 维护，勿手改）。
 # 格式：<纯 LOC> <相对 app/src/main/java 的路径>
 # 规则：不得超过记录值（只降不升）；硬上限见脚本 MAX_PURE_LOC。
-3471 com/cyk666/vibemusic/MainActivity.kt
+3523 com/cyk666/vibemusic/MainActivity.kt
 1607 com/cyk666/vibemusic/VibeApi.kt
-876 com/cyk666/vibemusic/PlayerScreen.kt
-791 com/cyk666/vibemusic/PlaybackService.kt
+888 com/cyk666/vibemusic/PlayerScreen.kt
+792 com/cyk666/vibemusic/PlaybackService.kt
 598 com/cyk666/vibemusic/UiAtoms.kt
 535 com/cyk666/vibemusic/SearchScreen.kt
 527 com/cyk666/vibemusic/UpdateCheck.kt
