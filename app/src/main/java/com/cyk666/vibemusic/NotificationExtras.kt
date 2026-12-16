@@ -49,11 +49,28 @@ class NotificationActions(
     /** 初始化：下发初始按钮布局（未收藏心形），并尝试拉一次收藏集。 */
     fun init() {
         try {
-            session()?.setCustomLayout(buttons(faved = false))
+            applyButtons(false)
             prefetchFavIdsIfNeeded()
             refreshFav()
         } catch (_: Exception) {
             SilentFail.note("NotificationActions.init")
+        }
+    }
+
+    /**
+     * 下发按钮到通知。
+     * Media3 1.9 的通知动作来自 setMediaButtonPreferences（setCustomLayout 已只是遗留通道，
+     * 1.9 的 MediaNotificationManager 只读 mediaButtonPreferences）——两者都设，兼顾旧端。
+     */
+    private fun applyButtons(faved: Boolean) {
+        val list = buttons(faved)
+        try {
+            session()?.setMediaButtonPreferences(list)
+        } catch (_: Exception) {
+        }
+        try {
+            session()?.setCustomLayout(list)
+        } catch (_: Exception) {
         }
     }
 
@@ -82,7 +99,7 @@ class NotificationActions(
         if (faved == favShown) return
         favShown = faved
         try {
-            session()?.setCustomLayout(buttons(faved))
+            applyButtons(faved)
         } catch (_: Exception) {
             SilentFail.note("NotificationActions.refreshFav")
         }

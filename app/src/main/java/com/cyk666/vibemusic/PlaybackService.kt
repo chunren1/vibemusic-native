@@ -990,7 +990,21 @@ class PlaybackService : MediaLibraryService() {
                 controller: MediaSession.ControllerInfo
             ): MediaSession.ConnectionResult {
                 PlayDiag.observe(this@PlaybackService, "ctrl:${controllerLabel(controller)}")
-                return super.onConnect(session, controller)
+                val base = super.onConnect(session, controller)
+                // 通知栏自定义按钮（♡ / 词）对应的命令必须对该控制器可用，
+                // 否则 CommandButton 会被视为不可执行而在通知里被过滤掉。
+                return try {
+                    val cmds = base.availableSessionCommands.buildUpon()
+                        .add(SessionCommand(CMD_NOTIF_FAV, android.os.Bundle.EMPTY))
+                        .add(SessionCommand(CMD_NOTIF_LYRICS, android.os.Bundle.EMPTY))
+                        .build()
+                    MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                        .setAvailableSessionCommands(cmds)
+                        .setAvailablePlayerCommands(base.availablePlayerCommands)
+                        .build()
+                } catch (_: Exception) {
+                    base
+                }
             }
 
             override fun onCustomCommand(
