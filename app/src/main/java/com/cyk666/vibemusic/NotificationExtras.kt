@@ -2,6 +2,8 @@ package com.cyk666.vibemusic
 
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
@@ -46,13 +48,26 @@ class NotificationActions(
 ) {
     /** 通知栏心形当前显示的状态（避免重复 setCustomLayout）。 */
     private var favShown: Boolean = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val favBusy = java.util.concurrent.atomic.AtomicBoolean(false)
 
-    /** 初始化：下发初始按钮布局（未收藏心形），并尝试拉一次收藏集。 */
+    private fun onMain(block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) block() else mainHandler.post(block)
+    }
+
+    /**
+     * 初始化：下发初始按钮布局（未收藏心形），并尝试拉一次收藏集。
+     * 订阅 FavState：App 侧或通知栏任何一处改了收藏，心形都跟着刷新。
+     */
     fun init() {
         try {
+            VibeApi.init(context)
             applyButtons(false)
             prefetchFavIdsIfNeeded()
             refreshFav()
+            scope.launch {
+                FavState.idsFlow.collect { refreshFav() }
+            }
         } catch (_: Exception) {
             SilentFail.note("NotificationActions.init")
         }
@@ -93,30 +108,41 @@ class NotificationActions(
             .build()
     )
 
-    /** 当前歌曲的收藏状态变化时刷新通知按钮（只在状态真的变了才下发）。 */
+    /**
+     * 当前歌曲的收藏状态变化时刷新通知按钮（只在状态真的变了才下发）。
+     *
+     * 必须切回主线程：ExoPlayer/MediaSession 的非主线程访问会抛
+     * "Player is accessed on the wrong thread"，之前从 IO 协程调用时被
+     * catch 吞掉，表现就是点了通知栏 ♡ 心形纹丝不动（2026-12-16 修复）。
+     */
     fun refreshFav() {
-        val id = try {
-            currentPlayer()?.currentMediaItem?.mediaId
-        } catch (_: Exception) {
-            null
-        } ?: return
-        val faved = id in FavState.ids
-        if (faved == favShown) return
-        favShown = faved
-        try {
-            applyButtons(faved)
-        } catch (_: Exception) {
-            SilentFail.note("NotificationActions.refreshFav")
+        onMain {
+            val id = try {
+                currentPlayer()?.currentMediaItem?.mediaId
+            } catch (_: Exception) {
+                null
+            } ?: return@onMain
+            val faved = id in FavState.ids
+            if (faved == favShown) return@onMain
+            favShown = faved
+            try {
+                applyButtons(faved)
+            } catch (_: Exception) {
+                SilentFail.note("NotificationActions.refreshFav")
+            }
         }
     }
 
     /** 已登录且本地还没有收藏集时，拉一次 favIds 用于心形状态。 */
     private fun prefetchFavIdsIfNeeded() {
-        if (FavState.ids.isNotEmpty() || AuthToken.token.isBlank()) return
+        if (FavState.ids.isNotEmpty()) return
         scope.launch {
             try {
+                // 进程可能被通知栏/媒体按钮单独拉起（没走过 MainActivity），
+                // 此时内存里的 AuthToken 是空的，先从 DataStore 恢复一次。
+                if (AuthToken.token.isBlank()) AuthStore.load(context)
+                if (AuthToken.token.isBlank()) return@launch
                 FavState.setIds(VibeApi.favIds())
-                refreshFav()
             } catch (_: Exception) {
             }
         }
@@ -130,10 +156,6 @@ class NotificationActions(
             null
         } ?: return
         val sourceId = item.mediaId ?: return
-        if (AuthToken.token.isBlank()) {
-            openApp(withLyrics = false)
-            return
-        }
         val meta = item.mediaMetadata
         val song = Song(
             sourceId = sourceId,
@@ -145,31 +167,41 @@ class NotificationActions(
             durationSec = meta.extras?.getInt("durationSec") ?: 0,
             platform = meta.extras?.getString("platform").orEmpty()
         )
+        if (!favBusy.compareAndSet(false, true)) return
         scope.launch {
             try {
+                if (AuthToken.token.isBlank()) AuthStore.load(context)
+                if (AuthToken.token.isBlank()) {
+                    openApp(withLyrics = false)
+                    return@launch
+                }
                 val faved = VibeApi.toggleFavorite(song, VibeApi.newRequestId())
                 FavState.update(sourceId, faved)
                 refreshFav()
             } catch (_: Exception) {
                 PlayDiag.observe(context, "notif-fav-failed")
+            } finally {
+                favBusy.set(false)
             }
         }
     }
 
     /** 通知栏「词」点击 / 未登录点 ♡：拉起 App（可指定直接进歌词视图）。 */
     fun openApp(withLyrics: Boolean) {
-        try {
-            val intent = Intent(context, MainActivity::class.java).apply {
-                addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                        Intent.FLAG_ACTIVITY_CLEAR_TOP
-                )
-                if (withLyrics) putExtra(EXTRA_OPEN_LYRICS, true)
+        onMain {
+            try {
+                val intent = Intent(context, MainActivity::class.java).apply {
+                    addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    )
+                    if (withLyrics) putExtra(EXTRA_OPEN_LYRICS, true)
+                }
+                context.startActivity(intent)
+            } catch (_: Exception) {
+                SilentFail.note("NotificationActions.openApp")
             }
-            context.startActivity(intent)
-        } catch (_: Exception) {
-            SilentFail.note("NotificationActions.openApp")
         }
     }
 }

@@ -21,4 +21,19 @@ class FavStateTest {
         FavState.clear()
         assertEquals(emptySet<String>(), FavState.ids)
     }
+
+    @Test
+    fun idsFlowReflectsEveryUpdate() {
+        FavState.clear()
+        assertEquals(emptySet<String>(), FavState.idsFlow.value)
+
+        FavState.setIds(setOf("a", "b"))
+        assertEquals(setOf("a", "b"), FavState.idsFlow.value)
+
+        FavState.update("c", true)
+        assertEquals(setOf("a", "b", "c"), FavState.idsFlow.value)
+
+        FavState.update("b", false)
+        assertEquals(setOf("a", "c"), FavState.idsFlow.value)
+    }
 }

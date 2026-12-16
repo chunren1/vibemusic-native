@@ -398,6 +398,10 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(favIds, currentUser) {
                 if (currentUser != null) FavState.setIds(favIds) else FavState.clear()
             }
+            // 通知栏 ♡ 切换收藏后同步回 App 内的心形/收藏页
+            LaunchedEffect(Unit) {
+                FavState.idsFlow.collect { ids -> if (currentUser != null) favIds = ids }
+            }
             var favBusy by remember { mutableStateOf(setOf<String>()) }
             var favSongs by remember { mutableStateOf(listOf<Song>()) }
             var favLoading by remember { mutableStateOf(false) }
