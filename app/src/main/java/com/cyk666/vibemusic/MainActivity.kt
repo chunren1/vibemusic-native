@@ -137,7 +137,13 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 
+/** 通知栏「词」/未登录点♡ 拉起 App 时的 extra：直接打开播放页歌词视图。 */
+const val EXTRA_OPEN_LYRICS = "open_lyrics"
+
 class MainActivity : ComponentActivity() {
+
+    /** 通知栏请求「打开歌词」的计数器（Compose 在 composition 里消费）。 */
+    private val openLyricsTick = androidx.compose.runtime.mutableIntStateOf(0)
 
     /**
      * 外部音频 intent（微信「用其他应用打开」/「分享到」）→ 一次性交接给 Compose。
@@ -149,10 +155,22 @@ class MainActivity : ComponentActivity() {
         if (uris.isNotEmpty()) LocalAudioIntent.submit(uris)
     }
 
+    /** 通知栏点「词」：清掉 extra 并让界面切到播放页歌词视图。 */
+    private fun handleLyricsIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_LYRICS, false) == true) {
+            try {
+                intent.removeExtra(EXTRA_OPEN_LYRICS)
+            } catch (_: Exception) {
+            }
+            openLyricsTick.intValue += 1
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         handleLocalAudioIntent(intent)
+        handleLyricsIntent(intent)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -164,6 +182,7 @@ class MainActivity : ComponentActivity() {
         // 又被当成新请求重播一次 → 每次进 App 都弹「这个音频文件播放失败」。
         // onNewIntent 覆盖真正的「又来一个新分享」。
         if (savedInstanceState == null) handleLocalAudioIntent(intent)
+        handleLyricsIntent(intent)
         // Edge-to-edge with a single theme background behind the status
         // bar: transparent bars + dark icons so no translucent band shows.
         enableEdgeToEdge(
@@ -241,6 +260,10 @@ class MainActivity : ComponentActivity() {
             // Activity 会被重建，普通 remember 一律回首页。编码规则见 Screen.kt。
             var screen by rememberSaveable(stateSaver = ScreenSaver) {
                 mutableStateOf<Screen>(Screen.Discover)
+            }
+            // 通知栏「词」拉起：切到播放页（PlayerScreen 自己再切歌词视图）
+            LaunchedEffect(openLyricsTick.intValue) {
+                if (openLyricsTick.intValue > 0) screen = Screen.Player
             }
             // 登录返回目标：从哪个页面被引导去登录，成功/取消后就回哪里。
             // 旧实现固定跳 Mine，从助手页点「去登录」的用户登录完会被丢到「我的」。
@@ -371,6 +394,10 @@ class MainActivity : ComponentActivity() {
 
             // ---- Phase 8: favorites + history ----
             var favIds by remember { mutableStateOf(setOf<String>()) }
+            // 同步给 PlaybackService：通知栏 ♡ 图标实心/空心跟随收藏状态
+            LaunchedEffect(favIds, currentUser) {
+                if (currentUser != null) FavState.setIds(favIds) else FavState.clear()
+            }
             var favBusy by remember { mutableStateOf(setOf<String>()) }
             var favSongs by remember { mutableStateOf(listOf<Song>()) }
             var favLoading by remember { mutableStateOf(false) }
@@ -3767,6 +3794,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 sleepActive = sleepMinutes > 0,
                                 audioSessionId = PlaybackService.lastAudioSessionId,
+                                openLyricsTick = openLyricsTick.intValue,
                                 onOpenSearch = { screen = Screen.Search }
                             )
 

@@ -369,7 +369,8 @@ fun PlayerScreen(
     sleepActive: Boolean = false,
     audioSessionId: Int = 0,
     onOpenSearch: () -> Unit = {},
-    onFindSimilar: () -> Unit = {}
+    onFindSimilar: () -> Unit = {},
+    openLyricsTick: Int = 0
 ) {
     val song = queue.getOrNull(currentIndex)
     // UI-3：过滤只在歌词变化时做一次。原实现每次重组都新建 List + 全表 filterNot，
@@ -394,6 +395,10 @@ fun PlayerScreen(
     // UI-4：不拿 song?.sourceId 当 key —— 自动切歌不该把看歌词的用户弹回封面；
     // 「重新进入播放页回封面」由组合生命周期保证（离开 Screen.Player 即销毁本组合）。
     var view by remember { mutableStateOf(PlayerView.COVER) }
+    // 通知栏「词」按钮拉起：直接进入歌词视图
+    LaunchedEffect(openLyricsTick) {
+        if (openLyricsTick > 0) view = PlayerView.LYRICS
+    }
     // 系统返回键与左上「‹」同一语义：歌词页先回封面；封面页不拦截（那就是「关播放器」）。
     BackHandler(enabled = view == PlayerView.LYRICS) { view = PlayerView.COVER }
     var showHints by remember { mutableStateOf(false) }

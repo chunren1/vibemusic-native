@@ -1,0 +1,153 @@
+package com.cyk666.vibemusic
+
+import android.content.Context
+import android.content.Intent
+import androidx.annotation.OptIn
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.CommandButton
+import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+/** 通知自定义命令 action（收藏 / 歌词）。 */
+const val CMD_NOTIF_FAV = "com.cyk666.vibemusic.NOTIF_FAV"
+const val CMD_NOTIF_LYRICS = "com.cyk666.vibemusic.NOTIF_LYRICS"
+
+/**
+ * 网易云同款排版（2026-12-16）：
+ * 副标题 = "歌手 - 专辑"；缺专辑时回退 Media3 默认（只显示歌手）。
+ */
+@OptIn(UnstableApi::class)
+class VibeNotificationProvider(context: Context) : DefaultMediaNotificationProvider(context) {
+    override fun getNotificationContentText(mediaMetadata: MediaMetadata): CharSequence? {
+        val artist = mediaMetadata.artist?.toString()?.trim().orEmpty()
+        val album = mediaMetadata.albumTitle?.toString()?.trim().orEmpty()
+        if (artist.isNotEmpty() && album.isNotEmpty() && album != artist) {
+            return "$artist - $album"
+        }
+        return super.getNotificationContentText(mediaMetadata)
+    }
+}
+
+/**
+ * 通知栏自定义按钮的行为（收藏 ♡ / 歌词 词），从 PlaybackService 抽出来，
+ * 避免把天线文件撑爆体量守卫（2026-12-16）。
+ */
+class NotificationActions(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val currentPlayer: () -> ExoPlayer?,
+    private val session: () -> MediaSession?
+) {
+    /** 通知栏心形当前显示的状态（避免重复 setCustomLayout）。 */
+    private var favShown: Boolean = false
+
+    /** 初始化：下发初始按钮布局（未收藏心形），并尝试拉一次收藏集。 */
+    fun init() {
+        try {
+            session()?.setCustomLayout(buttons(faved = false))
+            prefetchFavIdsIfNeeded()
+            refreshFav()
+        } catch (_: Exception) {
+            SilentFail.note("NotificationActions.init")
+        }
+    }
+
+    /** 通知栏自定义按钮：心形（空心/实心）+ 「词」歌词。 */
+    fun buttons(faved: Boolean): List<CommandButton> = listOf(
+        CommandButton.Builder(
+            if (faved) R.drawable.ic_notif_fav_on else R.drawable.ic_notif_fav
+        )
+            .setSessionCommand(SessionCommand(CMD_NOTIF_FAV, android.os.Bundle.EMPTY))
+            .setDisplayName(if (faved) "取消收藏" else "收藏")
+            .build(),
+        CommandButton.Builder(R.drawable.ic_notif_lyric)
+            .setSessionCommand(SessionCommand(CMD_NOTIF_LYRICS, android.os.Bundle.EMPTY))
+            .setDisplayName("歌词")
+            .build()
+    )
+
+    /** 当前歌曲的收藏状态变化时刷新通知按钮（只在状态真的变了才下发）。 */
+    fun refreshFav() {
+        val id = try {
+            currentPlayer()?.currentMediaItem?.mediaId
+        } catch (_: Exception) {
+            null
+        } ?: return
+        val faved = id in FavState.ids
+        if (faved == favShown) return
+        favShown = faved
+        try {
+            session()?.setCustomLayout(buttons(faved))
+        } catch (_: Exception) {
+            SilentFail.note("NotificationActions.refreshFav")
+        }
+    }
+
+    /** 已登录且本地还没有收藏集时，拉一次 favIds 用于心形状态。 */
+    private fun prefetchFavIdsIfNeeded() {
+        if (FavState.ids.isNotEmpty() || AuthToken.token.isBlank()) return
+        scope.launch {
+            try {
+                FavState.setIds(VibeApi.favIds())
+                refreshFav()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    /** 通知栏 ♡ 点击：切换收藏（逻辑与 App 内收藏一致；未登录则拉起 App）。 */
+    fun handleFav() {
+        val item = try {
+            currentPlayer()?.currentMediaItem
+        } catch (_: Exception) {
+            null
+        } ?: return
+        val sourceId = item.mediaId ?: return
+        if (AuthToken.token.isBlank()) {
+            openApp(withLyrics = false)
+            return
+        }
+        val meta = item.mediaMetadata
+        val song = Song(
+            sourceId = sourceId,
+            name = meta.title?.toString().orEmpty(),
+            artist = meta.artist?.toString().orEmpty(),
+            album = meta.albumTitle?.toString().orEmpty(),
+            coverUrl = meta.extras?.getString("coverUrl")
+                ?: meta.artworkUri?.toString().orEmpty(),
+            durationSec = meta.extras?.getInt("durationSec") ?: 0,
+            platform = meta.extras?.getString("platform").orEmpty()
+        )
+        scope.launch {
+            try {
+                val faved = VibeApi.toggleFavorite(song, VibeApi.newRequestId())
+                FavState.update(sourceId, faved)
+                refreshFav()
+            } catch (_: Exception) {
+                PlayDiag.observe(context, "notif-fav-failed")
+            }
+        }
+    }
+
+    /** 通知栏「词」点击 / 未登录点 ♡：拉起 App（可指定直接进歌词视图）。 */
+    fun openApp(withLyrics: Boolean) {
+        try {
+            val intent = Intent(context, MainActivity::class.java).apply {
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP
+                )
+                if (withLyrics) putExtra(EXTRA_OPEN_LYRICS, true)
+            }
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            SilentFail.note("NotificationActions.openApp")
+        }
+    }
+}

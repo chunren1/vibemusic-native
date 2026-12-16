@@ -49,7 +49,12 @@ data class Song(
                 .setArtist(artist)
                 .setAlbumTitle(album.ifBlank { null })
                 .setArtworkUri(absImgUrl(coverUrl).ifBlank { null }?.toUri())
-                .setExtras(android.os.Bundle().apply { putString("platform", platform) })
+                .setExtras(android.os.Bundle().apply {
+                    putString("platform", platform)
+                    // 通知栏 ♡ 收藏按钮需要（buildToggleBody 会带 coverUrl）
+                    putString("coverUrl", coverUrl)
+                    putInt("durationSec", durationSec)
+                })
                 .build()
         )
         .build()

@@ -18,7 +18,10 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
+import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
@@ -468,6 +471,7 @@ class PlaybackService : MediaLibraryService() {
 
     private var mediaSession: MediaLibrarySession? = null
     private var player: ExoPlayer? = null
+    private var notifActions: NotificationActions? = null
     private var consecFails = 0
 
     // 焦点被拒补试（见 nextFocusRetryIndex）：wasPlayingBeforeFocusChange 区分
@@ -537,6 +541,12 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
+        // 通知副标题用 "歌手 - 专辑"（网易云同款排版）
+        try {
+            setMediaNotificationProvider(VibeNotificationProvider(this))
+        } catch (_: Exception) {
+            SilentFail.note("PlaybackService.setMediaNotificationProvider")
+        }
         // 冷启动落一条诊断（进程曾被杀时，这是复现"通知播放键没反应"的第一手证据）
         PlayDiag.mark(this, "cold")
         // 观察点（2026-10-19，纯记录）：官方"启动前台服务被系统拒绝"钩子。
@@ -689,6 +699,8 @@ class PlaybackService : MediaLibraryService() {
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                // 换歌后通知栏心形跟随当前歌曲的收藏状态
+                notifActions?.refreshFav()
                 // A new window starts a new error episode; the same-index
                 // retry replace keeps its record so a second identical
                 // failure falls through to auto-skip instead of looping.
@@ -981,6 +993,25 @@ class PlaybackService : MediaLibraryService() {
                 return super.onConnect(session, controller)
             }
 
+            override fun onCustomCommand(
+                session: MediaSession,
+                controller: MediaSession.ControllerInfo,
+                customCommand: SessionCommand,
+                args: android.os.Bundle
+            ): ListenableFuture<SessionResult> {
+                return when (customCommand.customAction) {
+                    CMD_NOTIF_FAV -> {
+                        notifActions?.handleFav()
+                        Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                    }
+                    CMD_NOTIF_LYRICS -> {
+                        notifActions?.openApp(withLyrics = true)
+                        Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                    }
+                    else -> super.onCustomCommand(session, controller, customCommand, args)
+                }
+            }
+
             @androidx.annotation.OptIn(UnstableApi::class)
             override fun onPlaybackResumption(
                 mediaSession: MediaSession,
@@ -1064,6 +1095,13 @@ class PlaybackService : MediaLibraryService() {
             SilentFail.note("PlaybackService.onGetChildren:959")
         }
         mediaSession = sessionBuilder.build()
+        // 通知栏自定义按钮：收藏 ♡ / 歌词 词（2026-12-16）
+        notifActions = NotificationActions(
+            context = this,
+            scope = serviceIoScope,
+            currentPlayer = { player },
+            session = { mediaSession }
+        ).also { it.init() }
     }
 
     private fun prefetchNext() {
