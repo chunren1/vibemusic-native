@@ -23,8 +23,8 @@ app/src/main/java/com/cyk666/vibemusic/
 
 ## 2. 现状（2026-12-01）
 
-- 版本：**3.2.8-ai（versionCode 144）**，已发布；更准确的版本以 `git tag --sort=-creatordate | head -1` 为准；
-- 测试：**1287 用例 0 失败**，`./gradlew testDebugUnitTest` 实测 **约 11 分钟**（慢是正常的，别以为挂了）；
+- 版本：**3.2.10-ai（versionCode 146）**，已发布；更准确的版本以 `git tag --sort=-creatordate | head -1` 为准；
+- 测试：**1288 用例 0 失败**，`./gradlew testDebugUnitTest` 实测 **约 11 分钟**（慢是正常的，别以为挂了）；
 - 主题：**三套深色主题**（曜石暖金 / 纯黑冷银 / 暖灰铜橙），颜色走语义 token，`scripts/check-colors.sh` 在 CI 拦截裸色值；
 - 更新器：`UpdateCheck.kt` 直接请求 **GitHub 公开 release API** 与 Gitee 镜像 → **本仓必须保持公开**，转私有会让应用内更新全挂。
 
@@ -39,6 +39,7 @@ app/src/main/java/com/cyk666/vibemusic/
 | 「偶遇心动单曲」启动加载：**缓存 seed 也算落地** | 缓存新鲜时 SWR 不发请求，若只算网络返回则启动加载永不触发；判断门 = `shouldLoadEncounter()`（纯函数 + 单测） |
 | 播放页背景全出血 + `clipToBounds` | 底部会露出封面模糊色带（系统栏透明） |
 | 图标恢复为**旧版橙色频谱**（5 根柱子），不再用音符造型 | 用户嫌新画的音符"太丑"，要求"用以前那个、改成橙色就行"；前景层按 adaptive 圆形安全区缩到 50% |
+| 通知栏对齐网易云：副标题 `歌手 - 专辑` + 自定义按钮 ♡收藏 / 词歌词 | `VibeNotificationProvider` 覆写副标题；`MediaSession.setCustomLayout` + `onCustomCommand`；`FavState` 进程内共享；歌词走 `EXTRA_OPEN_LYRICS` 拉起 |
 | 新增「相似歌曲」弹层（播放页操作条 → EXPLORE 图标） | A1：调后端 `/api/recommend/similar`（同歌手优先 + 歌名补位）；路径拼装用 `URLEncoder` 便于 JVM 单测 |
 | 播放中被语音助手抢焦点：允许**短阶梯**补试（3/6/12/24s） | 千问等用永久焦点做 TTS，Media3 不回发 GAIN，此前策略 `playedBefore → -1` 导致"按两下才响" |
 
