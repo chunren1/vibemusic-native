@@ -87,6 +87,9 @@ android {
                 // 指到阿里云镜像（同一份 jar，HTTP 200 已验证），避免 CI 被上游限流卡住。
                 it.systemProperty("robolectric.dependency.repo.url", "https://maven.aliyun.com/repository/public")
                 it.systemProperty("robolectric.dependency.repo.id", "aliyun")
+                // 2026-12-16：全量单测（1288 例、含 Compose UI 测试）串行约 11 分钟；
+                // 按核数并行分片（上限 4，避免 Robolectric 内存峰值把机器打满）。
+                it.maxParallelForks = Runtime.getRuntime().availableProcessors().coerceAtMost(4)
             }
         }
     }

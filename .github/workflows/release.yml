@@ -74,54 +74,6 @@ jobs:
           fi
           echo "cover fallback gate ✓"
 
-      # 2026-12-15：单测不在发版时重跑。
-      # push main 时 android-smoke 已经对**同一 commit** 跑过全量 testDebugUnitTest；
-      # 这里只校验那条记录是 success。找不到记录（如只改文档的提交）或等待超时 →
-      # 回退为现场跑一遍 —— 门禁始终存在，只是不再重复跑第二遍。
-      - name: Verify unit tests passed on main (android-smoke)
-        id: testgate
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          SHA="${GITHUB_SHA}"
-          deadline=$(( $(date +%s) + 900 ))
-          fallback=1
-          while :; do
-            RUNS=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/android-smoke.yml/runs?head_sha=${SHA}&per_page=20" \
-              --jq '.workflow_runs[] | "\(.head_branch)\t\(.status)\t\(.conclusion)"' 2>/dev/null || true)
-            MAIN=$(printf '%s\n' "$RUNS" | awk -F'\t' '$1=="main"{print $2"\t"$3}' | head -1)
-            if [ -z "$MAIN" ]; then
-              echo "::notice::commit $SHA 没有 main 上的 android-smoke 记录 → 回退为现场跑单测"
-              break
-            fi
-            STATUS=$(printf '%s' "$MAIN" | cut -f1)
-            CONCL=$(printf '%s' "$MAIN" | cut -f2)
-            echo "android-smoke(main) for ${SHA:0:8}: ${STATUS}/${CONCL}"
-            if [ "$STATUS" = "completed" ]; then
-              if [ "$CONCL" = "success" ]; then
-                fallback=0
-              else
-                echo "::error::android-smoke 未通过（${CONCL}）—— 先修好 main 再发版"
-                exit 1
-              fi
-              break
-            fi
-            if [ "$(date +%s)" -ge "$deadline" ]; then
-              echo "::notice::等待 android-smoke 超时 → 回退为现场跑单测"
-              break
-            fi
-            sleep 20
-          done
-          echo "fallback=$fallback" >> "$GITHUB_OUTPUT"
-
-      # 回退路径：上面找不到/等不到 android-smoke 结果时才现场跑（正常发版不走这里）
-      - name: Unit tests (release gate)
-        if: steps.testgate.outputs.fallback == '1'
-        run: ./gradlew testDebugUnitTest --no-daemon
-        env:
-          VIBEMUSIC_KEYSTORE_PATH: /tmp/release.jks
-          VIBEMUSIC_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-
       # 静态检查门（2026-10-22 新增）：历史 80 errors / 50+ warnings 已快照进
       # app/lint-baseline.xml，`abortOnError = true` 保持 —— 旧债不阻塞，新增 error 立即红。
       # 注意：lintRelease 任务名含 "Release"，会命中 app/build.gradle.kts 里
@@ -246,6 +198,57 @@ jobs:
           SHA=$(sha256sum "$APK" | awk '{print $1}')
           echo "SHA256=$SHA" >> "$GITHUB_ENV"
           echo "APK sha256: $SHA"
+
+      # 单测门禁放在构建/校验之后：tag 与 android-smoke 同时触发时，
+      # 构建（约 3 分钟）与 smoke 并行，这里只需等剩余的 smoke 时间。
+
+      # 2026-12-15：单测不在发版时重跑。
+      # push main 时 android-smoke 已经对**同一 commit** 跑过全量 testDebugUnitTest；
+      # 这里只校验那条记录是 success。找不到记录（如只改文档的提交）或等待超时 →
+      # 回退为现场跑一遍 —— 门禁始终存在，只是不再重复跑第二遍。
+      - name: Verify unit tests passed on main (android-smoke)
+        id: testgate
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          SHA="${GITHUB_SHA}"
+          deadline=$(( $(date +%s) + 900 ))
+          fallback=1
+          while :; do
+            RUNS=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/android-smoke.yml/runs?head_sha=${SHA}&per_page=20" \
+              --jq '.workflow_runs[] | "\(.head_branch)\t\(.status)\t\(.conclusion)"' 2>/dev/null || true)
+            MAIN=$(printf '%s\n' "$RUNS" | awk -F'\t' '$1=="main"{print $2"\t"$3}' | head -1)
+            if [ -z "$MAIN" ]; then
+              echo "::notice::commit $SHA 没有 main 上的 android-smoke 记录 → 回退为现场跑单测"
+              break
+            fi
+            STATUS=$(printf '%s' "$MAIN" | cut -f1)
+            CONCL=$(printf '%s' "$MAIN" | cut -f2)
+            echo "android-smoke(main) for ${SHA:0:8}: ${STATUS}/${CONCL}"
+            if [ "$STATUS" = "completed" ]; then
+              if [ "$CONCL" = "success" ]; then
+                fallback=0
+              else
+                echo "::error::android-smoke 未通过（${CONCL}）—— 先修好 main 再发版"
+                exit 1
+              fi
+              break
+            fi
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "::notice::等待 android-smoke 超时 → 回退为现场跑单测"
+              break
+            fi
+            sleep 20
+          done
+          echo "fallback=$fallback" >> "$GITHUB_OUTPUT"
+
+      # 回退路径：上面找不到/等不到 android-smoke 结果时才现场跑（正常发版不走这里）
+      - name: Unit tests (release gate)
+        if: steps.testgate.outputs.fallback == '1'
+        run: ./gradlew testDebugUnitTest --no-daemon
+        env:
+          VIBEMUSIC_KEYSTORE_PATH: /tmp/release.jks
+          VIBEMUSIC_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
 
       - name: Publish to Release
         env:
