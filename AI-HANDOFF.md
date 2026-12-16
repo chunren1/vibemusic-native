@@ -23,7 +23,7 @@ app/src/main/java/com/cyk666/vibemusic/
 
 ## 2. 现状（2026-12-01）
 
-- 版本：**3.2.11-ai（versionCode 147）**，已发布；更准确的版本以 `git tag --sort=-creatordate | head -1` 为准；
+- 版本：**3.2.12-ai（versionCode 148）**，已发布；更准确的版本以 `git tag --sort=-creatordate | head -1` 为准；
 - 测试：**1288 用例 0 失败**，`./gradlew testDebugUnitTest` 实测 **约 3 分钟**（2026-12-16 起 maxParallelForks=4 并行分片）；
 - 主题：**三套深色主题**（曜石暖金 / 纯黑冷银 / 暖灰铜橙），颜色走语义 token，`scripts/check-colors.sh` 在 CI 拦截裸色值；
 - 更新器：`UpdateCheck.kt` 直接请求 **GitHub 公开 release API** 与 Gitee 镜像 → **本仓必须保持公开**，转私有会让应用内更新全挂。
