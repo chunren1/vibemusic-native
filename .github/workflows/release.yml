@@ -420,10 +420,11 @@ jobs:
             echo "Gitee patch body HTTP: $PATCH_CODE"
           fi
           # (b) attach the SAME APK file, with retries.
-          #     2026-12-16 复盘 3.2.14 失败：curl -F 上传带 Expect: 100-continue，
-          #     Gitee 回了 100 后上传/响应卡死到 300s × 3 次，整步耗 15 分钟仍红。
-          #     改动：强制 HTTP/1.1 + 去掉 Expect 头 + 单次 120s + 最多 4 次；
-          #     每次重试前查 release 资产 —— 超时可能只是响应丢了（Gitee 侧
+          #     2026-12-16 复盘 3.2.14/3.2.15 连续超时：GitHub 构建机(美国)→Gitee
+          #     上传只有约 12~17 KB/s，3.9MB APK 需要 4~6 分钟，原 300s 上限必超时
+          #     （3.2.15 改 120s 更传不完，HTTP 请求一直挂到 max-time）。
+          #     改动：单次上限放到 25 分钟 + 低速检测（180s 低于 2KB/s 才提前放弃），
+          #     最多 3 次；每次重试前查 release 资产 —— 超时可能只是响应丢了（Gitee 侧
           #     其实已落地），此时按幂等成功处理，顺带避免重复挂同一份 APK。
           asset_attached() {
             curl -sS --connect-timeout 20 --max-time 60 \
@@ -443,19 +444,20 @@ jobs:
           ' 2>/dev/null || echo "no"
           }
           ATTACH_CODE="curl-failed"
-          for attempt in 1 2 3 4; do
+          for attempt in 1 2 3; do
             if [ "$(asset_attached)" = "yes" ]; then
               ATTACH_CODE="already"
               break
             fi
-            ATTACH_CODE=$(curl -sS --http1.1 -H "Expect:" --connect-timeout 15 --max-time 120 \
+            ATTACH_CODE=$(curl -sS --http1.1 -H "Expect:" --connect-timeout 15 \
+              --max-time 1500 --speed-limit 2048 --speed-time 180 \
               -o /tmp/gitee_attach.json -w '%{http_code}' \
               -X POST "${API}/${RELEASE_ID}/attach_files?access_token=${GITEE_TOKEN}" \
               -F "file=@${APK_NAME}" || echo "curl-failed")
-            echo "Gitee attach HTTP: $ATTACH_CODE (attempt $attempt/4)"
+            echo "Gitee attach HTTP: $ATTACH_CODE (attempt $attempt/3)"
             case "$ATTACH_CODE" in
               200|201) break ;;
-              *) sleep 20 ;;
+              *) sleep 15 ;;
             esac
           done
           # 最后一次超时也可能已落地：再查一次再决定红/绿
@@ -465,7 +467,7 @@ jobs:
           case "$ATTACH_CODE" in
             200|201|already) echo "Gitee attach OK: $TAG (release $RELEASE_ID, ${ATTACH_CODE})" ;;
             *)
-              echo "::error::Gitee attach failed for tag $TAG after 4 attempts (HTTP $ATTACH_CODE) — GitHub release is canonical, re-attach manually"
+              echo "::error::Gitee attach failed for tag $TAG after 3 attempts (HTTP $ATTACH_CODE) — GitHub release is canonical, re-attach manually"
               exit 1
               ;;
           esac
