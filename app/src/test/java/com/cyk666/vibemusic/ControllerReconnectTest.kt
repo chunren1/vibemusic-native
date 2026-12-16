@@ -28,7 +28,7 @@ class ControllerReconnectTest {
     fun failureMessage_carriesReasonAndBatteryGuidance() {
         val msg = controllerFailureMessage("timeout")
         assertTrue(msg.contains("timeout"))
-        // 指引改为指向设置页"后台保活"（厂商路径在各 ROM 不同，2026-09-18 起统一入口）
-        assertTrue(msg.contains("后台保活"))
+        // 2026-12-16 起后台保活设置项已下线，文案不再引导到该入口
+        assertFalse(msg.contains("后台保活"))
     }
 }

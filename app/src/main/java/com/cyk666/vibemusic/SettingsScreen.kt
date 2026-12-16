@@ -180,56 +180,6 @@ fun CacheManageRow(
 }
 
 @Composable
-fun KeepAliveSelfCheckRow(
-    check: KeepAliveCheck,
-    oemGuide: String,
-    onOpenBatterySettings: () -> Unit,
-    onOpenNotificationSettings: () -> Unit
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        SettingsRowShell(
-            title = "保活自查",
-            subtitle = keepAliveCheckSummary(check),
-            showChevron = false,
-            trailing = {
-                Text(
-                    text = if (keepAliveAllOk(check)) "✓" else "!",
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        )
-        SettingsRowShell(
-            title = if (check.batteryIgnoring) "白名单：已开启" else "白名单：未开启",
-            subtitle = "暂停久了不被系统清理靠它",
-            showChevron = false,
-            onClick = if (check.batteryIgnoring) null else onOpenBatterySettings,
-            trailing = {
-                if (!check.batteryIgnoring) {
-                    TextButton(onClick = onOpenBatterySettings) { Text("去开启") }
-                }
-            }
-        )
-        SettingsRowShell(
-            title = notificationCheckLabel(check.notificationsEnabled),
-            subtitle = "通知关了就看不到播放控制",
-            showChevron = false,
-            onClick = if (check.notificationsEnabled) null else onOpenNotificationSettings,
-            trailing = {
-                if (!check.notificationsEnabled) {
-                    TextButton(onClick = onOpenNotificationSettings) { Text("去开启") }
-                }
-            }
-        )
-        Text(
-            text = oemGuide.ifBlank { KEEP_ALIVE_VENDOR_HINT },
-            style = MaterialTheme.typography.bodySmall,
-            color = GrayMuted,
-            modifier = Modifier.padding(top = 2.dp, bottom = 6.dp)
-        )
-    }
-}
-
-@Composable
 fun OrientationModeRow(
     mode: OrientationMode,
     onSelect: (OrientationMode) -> Unit
@@ -329,11 +279,6 @@ fun SettingsScreen(
     theme: AppTheme = AppTheme.OBSIDIAN, onSelectTheme: (AppTheme) -> Unit = {},
     onClearCache: () -> Unit,
     onBack: () -> Unit,
-    keepAliveIgnoring: Boolean = false,
-    onOpenBatterySettings: () -> Unit = {},
-    notificationsEnabled: Boolean = true,
-    oemGuide: String = KEEP_ALIVE_VENDOR_HINT,
-    onOpenNotificationSettings: () -> Unit = {},
     onLoginClick: () -> Unit = {},
     onLogout: () -> Unit = {},
     onChangePassword: (String, String) -> Unit = { _, _ -> },
@@ -452,34 +397,6 @@ fun SettingsScreen(
             MineDivider()
             SettingsRowShell(title = storageRow.title, subtitle = storageRow.subtitle)
             MineDivider()
-            // 后台保活：暂停后 Media3 必然退前台，vivo 约 2-3 分钟清进程 → 通知播放键失灵。
-            // 框架内无解，白名单是现实解（详见 PlaybackService 与 BeautyPhase10 注释）。
-            val keepAlive = keepAliveRow(keepAliveIgnoring)
-            SettingsRowShell(
-                title = keepAlive.title,
-                subtitle = keepAlive.subtitle,
-                showChevron = false,
-                onClick = if (keepAliveIgnoring) null else onOpenBatterySettings,
-                trailing = {
-                    if (keepAliveIgnoring) {
-                        Text(text = "✓", color = UiAccent)
-                    } else {
-                        TextButton(onClick = onOpenBatterySettings) { Text("去开启") }
-                    }
-                }
-            )
-            if (!keepAliveIgnoring) {
-                Text(
-                    text = KEEP_ALIVE_VENDOR_HINT,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = GrayMuted,
-                    modifier = Modifier.padding(top = 2.dp, bottom = 6.dp)
-                )
-            }
-            // 2026-11-06：保活自查与"检测到服务曾被清理"提示下线。
-            // 它们的前提（Media3 1.5.1 暂停必退前台 → 被 ROM 清理 → 通知键失灵）
-            // 在 1.9.4 上已不成立；cold 事件也可能只是用户划掉了任务，据此推断会误报。
-            // 设置项本身保留：仍是"通知键没反应"时唯一可自救的入口。
         }
         SettingsSectionTitle("关于与退出")
         MineSectionCard {

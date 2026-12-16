@@ -77,13 +77,17 @@ class NotificationActions(
 
     /** 通知栏自定义按钮：心形（空心/实心）+ 「词」歌词。 */
     fun buttons(faved: Boolean): List<CommandButton> = listOf(
-        CommandButton.Builder(
-            if (faved) R.drawable.ic_notif_fav_on else R.drawable.ic_notif_fav
-        )
+        // 注意：CommandButton.Builder(int) 的参数是 @Icon 常量，不是 drawable 资源 id；
+        // 传资源 id 会被当成非法 icon（iconResId=0），远端绑定序列化时抛异常 →
+        // controller 连接被拒（2026-12-16 3.2.13 无法播放 / Session rejected）。
+        // 自定义图标必须用 setCustomIconResId。
+        CommandButton.Builder()
+            .setCustomIconResId(if (faved) R.drawable.ic_notif_fav_on else R.drawable.ic_notif_fav)
             .setSessionCommand(SessionCommand(CMD_NOTIF_FAV, android.os.Bundle.EMPTY))
             .setDisplayName(if (faved) "取消收藏" else "收藏")
             .build(),
-        CommandButton.Builder(R.drawable.ic_notif_lyric)
+        CommandButton.Builder()
+            .setCustomIconResId(R.drawable.ic_notif_lyric)
             .setSessionCommand(SessionCommand(CMD_NOTIF_LYRICS, android.os.Bundle.EMPTY))
             .setDisplayName("歌词")
             .build()

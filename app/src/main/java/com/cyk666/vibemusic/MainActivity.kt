@@ -522,23 +522,6 @@ class MainActivity : ComponentActivity() {
                 applyOrientationMode(loaded)
             }
             LaunchedEffect(Unit) { updater.loadChannel() }
-            // ---- 后台保活状态（vivo 实测：暂停后 2-3 分钟进程被清 → 通知栏播放键"点了没反应"；
-            // 根因是 Media3 暂停必退前台（框架硬编码），系统白名单是现实解，见设置页"后台保活"）----
-            var keepAliveIgnoring by remember { mutableStateOf(true) }
-            var notificationsEnabled by remember { mutableStateOf(true) }
-            fun refreshKeepAlive() {
-                // C5-lite：系统状态读取搬到 SystemSettings.kt（纯系统调用，可单测）。
-                val state = readKeepAliveState(context)
-                keepAliveIgnoring = state.batteryExempt
-                notificationsEnabled = state.notificationsEnabled
-            }
-            fun openNotificationSettings() {
-                launchNotificationSettings(context)
-            }
-            fun openBatterySettings() {
-                startFirstAvailable(context, batteryOptIntents(context, keepAliveIgnoring))
-            }
-            LaunchedEffect("keep-alive") { refreshKeepAlive() }
 
             var appVersionName by remember { mutableStateOf("") }
             LaunchedEffect("app-version") {
@@ -2860,8 +2843,6 @@ class MainActivity : ComponentActivity() {
             DisposableEffect(lifecycleOwner) {
                 val obs = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_START) {
-                        // 用户可能刚从系统设置页回来（改了白名单/自启动）→ 重新读状态
-                        refreshKeepAlive()
                         // 焦点被拒提示（round6 专项）：有一轮"被其他应用占用焦点"的
                         // 自动补试正在进行且当前仍未出声 → 提示一次，消除"点了没反应"
                         // 的困惑。服务端补试阶梯（见 nextFocusRetryIndex，≈10 分钟窗口）
@@ -4000,17 +3981,6 @@ class MainActivity : ComponentActivity() {
                                 onSelectTheme = appTheme.set,
                                 onClearCache = ::clearMediaCache,
                                 onBack = { screen = Screen.Mine },
-                                keepAliveIgnoring = keepAliveIgnoring,
-                                onOpenBatterySettings = ::openBatterySettings,
-                                notificationsEnabled = notificationsEnabled,
-                                oemGuide = remember {
-                                    try {
-                                        oemGuideFor(Build.MANUFACTURER.orEmpty())
-                                    } catch (_: Exception) {
-                                        KEEP_ALIVE_VENDOR_HINT
-                                    }
-                                },
-                                onOpenNotificationSettings = ::openNotificationSettings,
                                 playDiagLine = playDiagLabel(
                                     PlayDiag.lastCode(context),
                                     PlayDiag.lastTs(context)
