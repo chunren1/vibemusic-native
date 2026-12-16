@@ -419,25 +419,53 @@ jobs:
               || echo "curl-failed")
             echo "Gitee patch body HTTP: $PATCH_CODE"
           fi
-          # (b) attach the SAME APK file, with retries: the 3.4MB upload
-          #     over the runner→Gitee link intermittently stalls past the
-          #     old 120s cap (v2.0.0-ai: curl timeout, release created but
-          #     APK never attached — found only by listing assets).
+          # (b) attach the SAME APK file, with retries.
+          #     2026-12-16 复盘 3.2.14 失败：curl -F 上传带 Expect: 100-continue，
+          #     Gitee 回了 100 后上传/响应卡死到 300s × 3 次，整步耗 15 分钟仍红。
+          #     改动：强制 HTTP/1.1 + 去掉 Expect 头 + 单次 120s + 最多 4 次；
+          #     每次重试前查 release 资产 —— 超时可能只是响应丢了（Gitee 侧
+          #     其实已落地），此时按幂等成功处理，顺带避免重复挂同一份 APK。
+          asset_attached() {
+            curl -sS --connect-timeout 20 --max-time 60 \
+              "${API}?access_token=${GITEE_TOKEN}&per_page=100" 2>/dev/null \
+              | TAG="$TAG" APK_NAME="$APK_NAME" python3 -c '
+          import json,os,sys
+          try:
+              items=json.loads(sys.stdin.read() or "[]")
+          except Exception:
+              items=[]
+          tag=os.environ.get("TAG","")
+          want=os.environ.get("APK_NAME","")
+          hit=next((r for r in items if r.get("tag_name")==tag), None)
+          assets=(hit or {}).get("assets") or []
+          ok=any(str(a.get("name",""))==want or str(a.get("browser_download_url","")).endswith("/"+want) for a in assets)
+          print("yes" if ok else "no")
+          ' 2>/dev/null || echo "no"
+          }
           ATTACH_CODE="curl-failed"
-          for attempt in 1 2 3; do
-            ATTACH_CODE=$(curl -sS --connect-timeout 15 --max-time 300 -o /tmp/gitee_attach.json -w '%{http_code}' \
+          for attempt in 1 2 3 4; do
+            if [ "$(asset_attached)" = "yes" ]; then
+              ATTACH_CODE="already"
+              break
+            fi
+            ATTACH_CODE=$(curl -sS --http1.1 -H "Expect:" --connect-timeout 15 --max-time 120 \
+              -o /tmp/gitee_attach.json -w '%{http_code}' \
               -X POST "${API}/${RELEASE_ID}/attach_files?access_token=${GITEE_TOKEN}" \
               -F "file=@${APK_NAME}" || echo "curl-failed")
-            echo "Gitee attach HTTP: $ATTACH_CODE (attempt $attempt/3)"
+            echo "Gitee attach HTTP: $ATTACH_CODE (attempt $attempt/4)"
             case "$ATTACH_CODE" in
               200|201) break ;;
-              *) sleep 30 ;;
+              *) sleep 20 ;;
             esac
           done
+          # 最后一次超时也可能已落地：再查一次再决定红/绿
+          if [ "$ATTACH_CODE" != "already" ] && [ "$(asset_attached)" = "yes" ]; then
+            ATTACH_CODE="already"
+          fi
           case "$ATTACH_CODE" in
-            200|201) echo "Gitee attach OK: $TAG (release $RELEASE_ID)" ;;
+            200|201|already) echo "Gitee attach OK: $TAG (release $RELEASE_ID, ${ATTACH_CODE})" ;;
             *)
-              echo "::error::Gitee attach failed for tag $TAG after 3 attempts (HTTP $ATTACH_CODE) — GitHub release is canonical, re-attach manually"
+              echo "::error::Gitee attach failed for tag $TAG after 4 attempts (HTTP $ATTACH_CODE) — GitHub release is canonical, re-attach manually"
               exit 1
               ;;
           esac
