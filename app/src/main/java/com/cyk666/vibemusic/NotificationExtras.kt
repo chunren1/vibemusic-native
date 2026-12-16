@@ -37,6 +37,7 @@ class VibeNotificationProvider(context: Context) : DefaultMediaNotificationProvi
  * 通知栏自定义按钮的行为（收藏 ♡ / 歌词 词），从 PlaybackService 抽出来，
  * 避免把天线文件撑爆体量守卫（2026-12-16）。
  */
+@OptIn(UnstableApi::class)
 class NotificationActions(
     private val context: Context,
     private val scope: CoroutineScope,
