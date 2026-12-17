@@ -4,14 +4,17 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
+import com.google.common.collect.ImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -33,6 +36,40 @@ class VibeNotificationProvider(context: Context) : DefaultMediaNotificationProvi
         }
         return super.getNotificationContentText(mediaMetadata)
     }
+
+    /**
+     * 网易云同款按钮排布：收藏 ♡ 最左，上一首/播放/下一首居中，歌词在最右。
+     * Media3 默认把自定义按钮追加在标准播放键之后（上一首/播放/下一首/♡/词），
+     * 这里只重排显示顺序，不改变按钮命令与紧凑视图 slot 映射。
+     */
+    override fun getMediaButtons(
+        session: MediaSession,
+        playerCommands: Player.Commands,
+        mediaButtonPreferences: ImmutableList<CommandButton>,
+        showPauseButton: Boolean
+    ): ImmutableList<CommandButton> {
+        val base = super.getMediaButtons(session, playerCommands, mediaButtonPreferences, showPauseButton)
+        return ImmutableList.copyOf(reorderNotificationButtons(base))
+    }
+}
+
+/**
+ * 纯函数：把 [base] 里 Media3 默认顺序（上一首/播放/下一首/自定义...）重排为
+ * 收藏最左、播放控制居中、歌词最右；其他自定义按钮保持在播放键之后。
+ */
+internal fun reorderNotificationButtons(base: List<CommandButton>): List<CommandButton> {
+    val fav = base.firstOrNull { it.sessionCommand?.customAction == CMD_NOTIF_FAV }
+    val lyrics = base.firstOrNull { it.sessionCommand?.customAction == CMD_NOTIF_LYRICS }
+    if (fav == null && lyrics == null) return base
+    val middle = base.filter {
+        val action = it.sessionCommand?.customAction
+        action != CMD_NOTIF_FAV && action != CMD_NOTIF_LYRICS
+    }
+    val out = ArrayList<CommandButton>(base.size)
+    if (fav != null) out.add(fav)
+    out.addAll(middle)
+    if (lyrics != null) out.add(lyrics)
+    return out
 }
 
 /**
@@ -168,18 +205,26 @@ class NotificationActions(
             platform = meta.extras?.getString("platform").orEmpty()
         )
         if (!favBusy.compareAndSet(false, true)) return
+        PlayDiag.observe(context, "notif-fav-click")
         scope.launch {
             try {
                 if (AuthToken.token.isBlank()) AuthStore.load(context)
                 if (AuthToken.token.isBlank()) {
+                    onMain {
+                        Toast.makeText(context, "请先登录后再收藏", Toast.LENGTH_SHORT).show()
+                    }
                     openApp(withLyrics = false)
                     return@launch
                 }
                 val faved = VibeApi.toggleFavorite(song, VibeApi.newRequestId())
                 FavState.update(sourceId, faved)
+                PlayDiag.observe(context, "notif-fav-ok:" + faved)
                 refreshFav()
-            } catch (_: Exception) {
-                PlayDiag.observe(context, "notif-fav-failed")
+            } catch (e: Exception) {
+                PlayDiag.observe(context, "notif-fav-fail:" + e.javaClass.simpleName)
+                onMain {
+                    Toast.makeText(context, "收藏失败，请稍后重试", Toast.LENGTH_SHORT).show()
+                }
             } finally {
                 favBusy.set(false)
             }
