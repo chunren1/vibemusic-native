@@ -23,8 +23,8 @@ app/src/main/java/com/cyk666/vibemusic/
 
 ## 2. 现状（2026-12-01）
 
-- 版本：**3.2.15-ai（versionCode 151）**，已发布；更准确的版本以 `git tag --sort=-creatordate | head -1` 为准；
-- 测试：**1288 用例 0 失败**，`./gradlew testDebugUnitTest` 实测 **约 3 分钟**（2026-12-16 起 maxParallelForks=4 并行分片）；
+- 版本：**3.2.16-ai（versionCode 152）**，已发布；更准确的版本以 `git tag --sort=-creatordate | head -1` 为准；
+- 测试：**1293 用例 0 失败**，`./gradlew testDebugUnitTest` 实测 **约 3 分钟**（2026-12-16 起 maxParallelForks=4 并行分片）；
 - 主题：**三套深色主题**（曜石暖金 / 纯黑冷银 / 暖灰铜橙），颜色走语义 token，`scripts/check-colors.sh` 在 CI 拦截裸色值；
 - 更新器：`UpdateCheck.kt` 直接请求 **GitHub 公开 release API** 与 Gitee 镜像 → **本仓必须保持公开**，转私有会让应用内更新全挂。
 
@@ -42,6 +42,8 @@ app/src/main/java/com/cyk666/vibemusic/
 | 通知栏对齐网易云：副标题 `歌手 - 专辑` + 自定义按钮 ♡收藏 / 词歌词 | `VibeNotificationProvider` 覆写副标题；`MediaSession.setCustomLayout` + `onCustomCommand`；`FavState` 进程内共享；歌词走 `EXTRA_OPEN_LYRICS` 拉起 |
 | 新增「相似歌曲」弹层（播放页操作条 → EXPLORE 图标） | A1：调后端 `/api/recommend/similar`（同歌手优先 + 歌名补位）；路径拼装用 `URLEncoder` 便于 JVM 单测 |
 | 播放中被语音助手抢焦点：允许**短阶梯**补试（3/6/12/24s） | 千问等用永久焦点做 TTS，Media3 不回发 GAIN，此前策略 `playedBefore → -1` 导致"按两下才响" |
+| 通知栏按钮排布：**♡ / 上一首 / 播放 / 下一首 / 词** | 覆写 `getMediaButtons` 重排；收藏点击失败/未登录加 Toast + `notif-fav-*` 诊断，避免静默无反馈 |
+| Gitee 镜像 APK 上传超时策略：单次 25 分钟 + 低速检测（180s 低于 2KB/s 才放弃）+ 最多 3 次 + 幂等查资产 | GitHub 美国构建机→Gitee 实测上传仅约 12~17 KB/s，3.9MB APK 需 4~6 分钟；旧 300s/120s 上限必超时，且超时后 Gitee 侧可能已落地，重试前必须先查资产避免重复 |
 
 ## 3. 雷区
 
