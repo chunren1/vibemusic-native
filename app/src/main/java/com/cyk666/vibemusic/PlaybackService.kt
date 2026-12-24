@@ -989,6 +989,15 @@ class PlaybackService : MediaLibraryService() {
                 session: MediaSession,
                 controller: MediaSession.ControllerInfo
             ): MediaSession.ConnectionResult {
+                if (!canConnectSessionController(
+                        controller.packageName,
+                        packageName,
+                        controller.isTrusted
+                    )
+                ) {
+                    PlayDiag.observe(this@PlaybackService, "ctrl-rej:${controllerLabel(controller)}")
+                    return MediaSession.ConnectionResult.reject()
+                }
                 PlayDiag.observe(this@PlaybackService, "ctrl:${controllerLabel(controller)}")
                 val base = super.onConnect(session, controller)
                 // 通知栏自定义按钮（♡ / 词）对应的命令必须对该控制器可用，
