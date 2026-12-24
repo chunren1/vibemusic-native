@@ -392,17 +392,10 @@ jobs:
           CREATE_BODY=$(printf '%s' "$CREATE_RESP" | sed '$d')
           RELEASE_ID=$(printf '%s' "$CREATE_BODY" | python3 -c 'import json,sys;print(json.loads(sys.stdin.read() or "{}").get("id",""))' 2>/dev/null || true)
           if [ -z "$RELEASE_ID" ]; then
-            # Create returned existing (422) or no id → GET list, find id by tag.
-            LIST_JSON=$(curl -sS --connect-timeout 20 --max-time 60 \
-              "${API}?access_token=${GITEE_TOKEN}&per_page=100" || echo "")
-            RELEASE_ID=$(printf '%s' "$LIST_JSON" | TAG="$TAG" python3 -c \
-              'import json,os,sys
-          try:
-              items=json.loads(sys.stdin.read() or "[]")
-          except Exception:
-              items=[]
-          tag=os.environ.get("TAG","")
-          print(next((str(r.get("id","")) for r in items if r.get("tag_name")==tag), ""))' || true)
+            # Create returned existing (422) or no id → 按 tag 直查单条拿 id（Gitee /releases 列表分页排序不可靠）
+            EXIST_JSON=$(curl -fsS --connect-timeout 20 --max-time 60 \
+              "${API}/tags/${TAG}?access_token=${GITEE_TOKEN}" 2>/dev/null || echo "")
+            RELEASE_ID=$(printf '%s' "$EXIST_JSON" | python3 -c 'import json,sys;print(json.loads(sys.stdin.read() or "{}").get("id",""))' 2>/dev/null || true)
           fi
           if [ -z "$RELEASE_ID" ]; then
             echo "::error::Gitee mirror failed: no release id for tag $TAG (create HTTP ${CREATE_CODE:-?})"
@@ -416,10 +409,11 @@ jobs:
             PATCH_CODE=$(curl -sS --connect-timeout 20 --max-time 60 -o /tmp/gitee_patch.json -w '%{http_code}' \
               -X PATCH "${API}/${RELEASE_ID}?access_token=${GITEE_TOKEN}" \
               -H "Content-Type: application/json;charset=UTF-8" \
-              --data "$(TAG="$TAG" NOTES="$NOTES" python3 -c 'import json,os;print(json.dumps({"body":os.environ["NOTES"]}))')" \
+              --data "$(TAG="$TAG" NOTES="$NOTES" python3 -c 'import json,os;print(json.dumps({"tag_name":os.environ["TAG"],"name":os.environ["TAG"],"body":os.environ["NOTES"]}))')" \
               || echo "curl-failed")
             echo "Gitee patch body HTTP: $PATCH_CODE"
           fi
+
           # (b) attach the SAME APK file, with retries.
           #     2026-12-16 复盘 3.2.14/3.2.15 连续超时：GitHub 构建机(美国)→Gitee
           #     上传只有约 12~17 KB/s，3.9MB APK 需要 4~6 分钟，原 300s 上限必超时
@@ -428,17 +422,15 @@ jobs:
           #     最多 3 次；每次重试前查 release 资产 —— 超时可能只是响应丢了（Gitee 侧
           #     其实已落地），此时按幂等成功处理，顺带避免重复挂同一份 APK。
           asset_attached() {
-            curl -sS --connect-timeout 20 --max-time 60 \
-              "${API}?access_token=${GITEE_TOKEN}&per_page=100" 2>/dev/null \
-              | TAG="$TAG" APK_NAME="$APK_NAME" python3 -c '
+            curl -fsS --retry 2 --retry-all-errors --connect-timeout 20 --max-time 60 \
+              "${API}/tags/${TAG}?access_token=${GITEE_TOKEN}" 2>/dev/null \
+              | APK_NAME="$APK_NAME" python3 -c '
           import json,os,sys
           try:
-              items=json.loads(sys.stdin.read() or "[]")
+              hit=json.loads(sys.stdin.read() or "{}")
           except Exception:
-              items=[]
-          tag=os.environ.get("TAG","")
+              hit={}
           want=os.environ.get("APK_NAME","")
-          hit=next((r for r in items if r.get("tag_name")==tag), None)
           assets=(hit or {}).get("assets") or []
           ok=any(str(a.get("name",""))==want or str(a.get("browser_download_url","")).endswith("/"+want) for a in assets)
           print("yes" if ok else "no")
@@ -474,28 +466,32 @@ jobs:
           esac
 
           # (c) 自证：用**匿名**请求（与 App 完全同权限）确认该 tag 的 release
-          #     真的带 .apk 资产。这一条是本次事故的机器断言 —— 过去只打
-          #     "mirror OK" 就 exit 0，release 建了但 APK 没挂上（v2.0.0-ai）
-          #     或压根没建（v2.0.16-ai）都不会被发现。
-          #     注意：查列表而非 /releases/latest —— prerelease tag 不会出现在 latest。
-          VERIFY_JSON=$(curl -sS --connect-timeout 20 --max-time 60 \
-            "${API}?per_page=100" || echo "")
-          VERIFY=$(printf '%s' "$VERIFY_JSON" | TAG="$TAG" WANT="$SHA256" python3 -c '
+          #     真的带 .apk 资产（不放宽 fail-closed 门禁）。
+          #     2026-12-25 复盘 v3.2.17-ai 误报：原先查 /releases 列表（分页排序不可靠，
+          #     前 20 条全是老 beta 版）且 curl 无重试，一次 SSL 超时返回空串就被误判 MISSING_RELEASE。
+          #     现改为按 tag 直查单条 `/releases/tags/{tag}`，最多 5 次超时重试；真缺 release/APK/sha256 照样红。
+          VERIFY_JSON=""
+          for attempt in 1 2 3 4 5; do
+            VERIFY_JSON=$(curl -fsS --connect-timeout 20 --max-time 60 \
+              "${API}/tags/${TAG}" 2>/dev/null || echo "")
+            if [ -n "$VERIFY_JSON" ]; then break; fi
+            echo "Gitee anonymous verify attempt $attempt/5 failed (network/SSL), retrying in 10s"
+            sleep 10
+          done
+          VERIFY=$(printf '%s' "$VERIFY_JSON" | WANT="$SHA256" python3 -c '
           import json,os,sys
           try:
-              items=json.loads(sys.stdin.read() or "[]")
+              hit=json.loads(sys.stdin.read() or "{}")
           except Exception:
-              items=[]
-          tag=os.environ.get("TAG","")
-          want=os.environ.get("WANT","").lower()
-          hit=next((r for r in items if r.get("tag_name")==tag), None)
-          if hit is None:
+              hit={}
+          if not hit or not hit.get("id"):
               print("MISSING_RELEASE"); raise SystemExit
           apk=[a for a in (hit.get("assets") or []) if str(a.get("browser_download_url","")).lower().endswith(".apk")]
           if not apk:
               print("MISSING_APK"); raise SystemExit
           # App 的 UPD-4 内容门只认 body 里的 APK sha256（UpdateCheck.parseSha256FromBody）。
           # 少了它 → 客户端 sha256 门静默放行，签名门只证"同一开发者"不证"同一份字节"。
+          want=os.environ.get("WANT","").lower()
           if want and want not in str(hit.get("body") or "").lower():
               print("MISSING_SHA256"); raise SystemExit
           print("OK")

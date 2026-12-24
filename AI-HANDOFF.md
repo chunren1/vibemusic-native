@@ -43,7 +43,7 @@ app/src/main/java/com/cyk666/vibemusic/
 | 新增「相似歌曲」弹层（播放页操作条 → EXPLORE 图标） | A1：调后端 `/api/recommend/similar`（同歌手优先 + 歌名补位）；路径拼装用 `URLEncoder` 便于 JVM 单测 |
 | 播放中被语音助手抢焦点：允许**短阶梯**补试（3/6/12/24s） | 千问等用永久焦点做 TTS，Media3 不回发 GAIN，此前策略 `playedBefore → -1` 导致"按两下才响" |
 | 通知栏按钮排布：**♡ / 上一首 / 播放 / 下一首 / 词** | 覆写 `getMediaButtons` 重排；收藏点击失败/未登录加 Toast + `notif-fav-*` 诊断，避免静默无反馈 |
-| Gitee 镜像 APK 上传超时策略：单次 25 分钟 + 低速检测（180s 低于 2KB/s 才放弃）+ 最多 3 次 + 幂等查资产 | GitHub 美国构建机→Gitee 实测上传仅约 12~17 KB/s，3.9MB APK 需 4~6 分钟；旧 300s/120s 上限必超时，且超时后 Gitee 侧可能已落地，重试前必须先查资产避免重复 |
+| Gitee 镜像：APK 上传单次 25 分钟 + 低速检测（180s 低于 2KB/s 才放弃）+ 最多 3 次 + 幂等查资产；查 release 一律按 tag 直查 `/releases/tags/{tag}`；匿名自证最多 5 次重试 | GitHub 美国构建机→Gitee 上传常只有 12~17 KB/s；超时可能只是响应丢了，重试前查资产防重。2026-12-25 v3.2.17 实测：`/releases` 列表接口排序/分页不可靠（前 20 条全是老 beta 版），且自证 curl 无重试时一次 SSL 超时就被误判 MISSING_RELEASE（其实 release 与 APK 都已 201 落地）；Gitee 422 PATCH body 还必须带 `tag_name` 和 `name` 否则 400 |
 | 2026-12-25 审查优化（随 **3.2.17-ai / 153** 发布） | 会话准入安全门 + 网络取消统一 + JSON 解析移出主线程 + 诊断/缓存/CI/清理，全量 1298 单测绿 |
 | `PlaybackService` 控制器准入：仅 `isTrusted` / 本包名 / `SystemUI` 放行，其余 `reject()`（`SessionAccessPolicy.kt`） | 服务 `exported=true`，不拦则任意 App 可连会话改收藏；外部不可信拒绝逻辑勿删（车机/第三方语音助手真机表现待验） |
 | `VibeApi` 网络统一走 `HttpAwait.awaitBody`（`suspendCancellableCoroutine`），已去掉 Retrofit 与 `media3.ui` 依赖 | 协程取消即 `call.cancel()`；旧 `suspendCoroutine` 取消刷新不释放 `refreshMutex` 曾卡死续期；勿再引回 Retrofit |
