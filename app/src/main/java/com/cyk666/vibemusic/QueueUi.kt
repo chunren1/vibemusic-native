@@ -266,9 +266,9 @@ fun QueueScreen(
                             } else {
                                 row.durationText
                             },
-                            onClick = { onPlayAt(index) },
-                            onLongClick = { sheetFor = index },
-                            onOverflow = { sheetFor = index }
+                            onClick = rememberStableCallback { onPlayAt(index) },
+                            onLongClick = rememberStableCallback { sheetFor = index },
+                            onOverflow = rememberStableCallback { sheetFor = index }
                         )
                     }
                 }

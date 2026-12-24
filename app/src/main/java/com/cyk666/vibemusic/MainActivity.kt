@@ -282,10 +282,14 @@ class MainActivity : ComponentActivity() {
             // 5 个 tab 不在此拦截——按返回退出 App 是符合预期的。
             // Phase 10: where the user came from before entering Player, so
             // swipe-down-close returns to the previous tab (default Search).
-            var playerOrigin by remember { mutableStateOf<Screen>(Screen.Search) }
+            var playerOrigin by rememberSaveable(stateSaver = ScreenSaver) {
+                mutableStateOf<Screen>(Screen.Search)
+            }
             // 歌单详情的来源：从「我的」内的歌单卡片直接点开，还是从歌单管理页点开。
             // 返回键与页面左上返回都回这里，而不是写死管理页。
-            var playlistOrigin by remember { mutableStateOf<Screen>(Screen.Playlists) }
+            var playlistOrigin by rememberSaveable(stateSaver = ScreenSaver) {
+                mutableStateOf<Screen>(Screen.Playlists)
+            }
             // 返回目标由 mainBackTarget 统一决定（纯函数，见 Screen.kt）：
             // 播放页回来源页而不是退出 App；歌单详情回进入时的那一页。
             val backTarget = mainBackTarget(screen, playerOrigin, playlistOrigin, loginReturnTo)

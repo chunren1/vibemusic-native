@@ -81,7 +81,14 @@ class NotificationActions(
     private val context: Context,
     private val scope: CoroutineScope,
     private val currentPlayer: () -> ExoPlayer?,
-    private val session: () -> MediaSession?
+    private val session: () -> MediaSession?,
+    private val ensureToken: suspend (Context) -> String = { ctx ->
+        if (AuthToken.token.isBlank()) AuthStore.load(ctx)
+        AuthToken.token
+    },
+    private val toggleFavorite: suspend (Song, String) -> Boolean = { song, requestId ->
+        VibeApi.toggleFavorite(song, requestId)
+    }
 ) {
     /** 通知栏心形当前显示的状态（避免重复 setCustomLayout）。 */
     private var favShown: Boolean = false
@@ -177,9 +184,11 @@ class NotificationActions(
             try {
                 // 进程可能被通知栏/媒体按钮单独拉起（没走过 MainActivity），
                 // 此时内存里的 AuthToken 是空的，先从 DataStore 恢复一次。
-                if (AuthToken.token.isBlank()) AuthStore.load(context)
-                if (AuthToken.token.isBlank()) return@launch
+                val token = ensureToken(context)
+                if (token.isBlank()) return@launch
                 FavState.setIds(VibeApi.favIds())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (_: Exception) {
             }
         }
@@ -208,18 +217,26 @@ class NotificationActions(
         PlayDiag.observe(context, "notif-fav-click")
         scope.launch {
             try {
-                if (AuthToken.token.isBlank()) AuthStore.load(context)
-                if (AuthToken.token.isBlank()) {
+                val token = try {
+                    ensureToken(context)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    ""
+                }
+                if (token.isBlank()) {
                     onMain {
                         Toast.makeText(context, "请先登录后再收藏", Toast.LENGTH_SHORT).show()
                     }
                     openApp(withLyrics = false)
                     return@launch
                 }
-                val faved = VibeApi.toggleFavorite(song, VibeApi.newRequestId())
+                val faved = toggleFavorite(song, VibeApi.newRequestId())
                 FavState.update(sourceId, faved)
                 PlayDiag.observe(context, "notif-fav-ok:" + faved)
                 refreshFav()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 PlayDiag.observe(context, "notif-fav-fail:" + e.javaClass.simpleName)
                 onMain {
