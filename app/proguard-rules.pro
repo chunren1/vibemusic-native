@@ -3,11 +3,6 @@
 # *Annotation* + manifest components) and on libraries that ship their own
 # consumer rules (OkHttp, Media3, Coil, DataStore-Preferences, Compose).
 
-# Retrofit builds a runtime dynamic proxy for VibeService: R8 must keep the
-# interface + its methods + the retrofit2 annotations they carry, otherwise
-# the proxy sees stripped methods and every API call breaks (search, login,
-# playlists, favorites, lyrics, update-check download all flow through it).
--keep interface com.cyk666.vibemusic.VibeService { *; }
 -keepattributes Signature, InnerClasses, EnclosingMethod
 -keepattributes *Annotation*
 

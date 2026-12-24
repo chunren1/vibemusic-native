@@ -1,5 +1,9 @@
 package com.cyk666.vibemusic
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
@@ -8,34 +12,9 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.ResponseBody
 import org.json.JSONArray
 import org.json.JSONObject
-import retrofit2.Call
-import retrofit2.Callback
-import retrofit2.Response
-import retrofit2.Retrofit
-import retrofit2.http.GET
-import retrofit2.http.Query
 import java.util.concurrent.TimeUnit
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
-import kotlin.coroutines.suspendCoroutine
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
-
-interface VibeService {
-    @GET("api/songs/search")
-    fun search(
-        @Query("keyword") keyword: String,
-        @Query("page") page: Int = 1,
-        @Query("size") size: Int = 20,
-        @Query("platform") platform: String? = null
-    ): Call<ResponseBody>
-}
 
 data class SearchResult(
     val list: List<Song>,
@@ -267,8 +246,7 @@ fun diagnosableError(prefix: String, t: Throwable): String {
 object VibeApi {
     /**
      * 由 [API_HOST] 拼出（CODE-6）：域名只许在 `ApiConfig.kt` 里出现一次。
-     * `const val` 可以引用 `const val`，所以这里仍是编译期常量，Retrofit 的
-     * `baseUrl(BASE_URL)` 与字符串拼接都照旧。
+     * `const val` 可以引用 `const val`，所以这里仍是编译期常量，字符串拼接照旧。
      */
     const val BASE_URL = "https://$API_HOST/"
 
@@ -298,12 +276,6 @@ object VibeApi {
             chain.proceed(req)
         }
         .build()
-
-    val service: VibeService = Retrofit.Builder()
-        .baseUrl(BASE_URL)
-        .client(okHttp)
-        .build()
-        .create(VibeService::class.java)
 
     private val refreshHttp = OkHttpClient.Builder()
         .dispatcher(HttpClientCore.dispatcher)
@@ -423,79 +395,46 @@ object VibeApi {
         endpoint: String,
         client: OkHttpClient,
         refreshToken: String
-    ): RefreshResult? =
-        suspendCoroutine { cont ->
-            val builder = Request.Builder()
-                .url(endpoint)
-                .post(buildRefreshBody(refreshToken).toRequestBody("application/json; charset=utf-8".toMediaType()))
-            // The backend reads the credential from Cookie only (body value
-            // is ignored server-side). A jar-attached client replays the
-            // live cookie automatically (and its value wins over this
-            // header); the explicit header is the cold-start bridge — after
-            // a process restart the in-memory jar is empty but AuthStore
-            // still holds the persisted cookie value — and what makes
-            // jar-less injected clients testable.
-            if (refreshToken.isNotBlank()) {
-                builder.header("Cookie", "$REFRESH_COOKIE_NAME=$refreshToken")
-            }
-            val req = builder.build()
-            client.newCall(req).enqueue(object : okhttp3.Callback {
-                override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
-                    try {
-                        cont.resumeWithException(e)
-                    } catch (_: IllegalStateException) {
-                        SilentFail.note("VibeApi.onFailure:418")
-                    }
-                }
-
-                override fun onResponse(call: okhttp3.Call, res: okhttp3.Response) {
-                    try {
-                        res.use {
-                            val raw = try {
-                                it.body?.string().orEmpty()
-                            } catch (e: java.io.IOException) {
-                                throw e
-                            }
-                            val parsed = parseRefreshResult(raw)
-                            if (parsed != null) {
-                                // Rotation adopt: every refresh re-issues
-                                // VIBE_REFRESH as Set-Cookie while the JSON
-                                // body carries no refreshToken — persist the
-                                // live cookie value so AuthStore keeps the
-                                // CURRENT credential, not a stale echo.
-                                // Body stays authoritative when present.
-                                val rotated = refreshCookieFromResponse(it)
-                                cont.resume(
-                                    if (parsed.refreshToken.isBlank() && rotated.isNotBlank()) {
-                                        parsed.copy(refreshToken = rotated)
-                                    } else {
-                                        parsed
-                                    }
-                                )
-                            } else if (isDecisiveRefreshRejection(it.code, raw)) {
-                                cont.resume(null)
-                            } else {
-                                cont.resumeWithException(
-                                    NetworkAuthException("网络连接断开，登录态保留")
-                                )
-                            }
-                        }
-                    } catch (e: Exception) {
-                        try {
-                            if (e is java.io.IOException) cont.resumeWithException(e)
-                            // 保活：非 IO 的意外异常（空体/脏数据/隧道 HTML 等）绝不能
-                            // 当作"凭据死亡"(null→INVALID_TOKEN→清 token)；按网络抖动
-                            // 处理，7 天 refreshToken 保留，下次鉴权调用自然重试。
-                            else cont.resumeWithException(
-                                NetworkAuthException("网络连接断开，登录态保留")
-                            )
-                        } catch (_: IllegalStateException) {
-                            SilentFail.note("VibeApi.onResponse:464")
-                        }
-                    }
-                }
-            })
+    ): RefreshResult? {
+        val builder = Request.Builder()
+            .url(endpoint)
+            .post(buildRefreshBody(refreshToken).toRequestBody("application/json; charset=utf-8".toMediaType()))
+        // The backend reads the credential from Cookie only (body value
+        // is ignored server-side). A jar-attached client replays the
+        // live cookie automatically (and its value wins over this
+        // header); the explicit header is the cold-start bridge — after
+        // a process restart the in-memory jar is empty but AuthStore
+        // still holds the persisted cookie value — and what makes
+        // jar-less injected clients testable.
+        if (refreshToken.isNotBlank()) {
+            builder.header("Cookie", "$REFRESH_COOKIE_NAME=$refreshToken")
         }
+        return client.newCall(builder.build()).awaitBody<RefreshResult?> { res ->
+            val raw = try {
+                res.body?.string().orEmpty()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                throw NetworkAuthException("网络连接断开，登录态保留")
+            }
+            val parsed = parseRefreshResult(raw)
+            if (parsed != null) {
+                // Rotation adopt: every refresh re-issues VIBE_REFRESH as Set-Cookie while
+                // the JSON body carries no refreshToken — persist the live cookie value.
+                // Body stays authoritative when present.
+                val rotated = refreshCookieFromResponse(res)
+                if (parsed.refreshToken.isBlank() && rotated.isNotBlank()) {
+                    parsed.copy(refreshToken = rotated)
+                } else {
+                    parsed
+                }
+            } else if (isDecisiveRefreshRejection(res.code, raw)) {
+                null
+            } else {
+                throw NetworkAuthException("网络连接断开，登录态保留")
+            }
+        }
+    }
 
     /**
      * Shared retry routing for every AuthException catch site: REFRESHED →
@@ -543,57 +482,34 @@ object VibeApi {
         }
     }
 
-    // Cancellable: coroutine cancellation cancels the in-flight HTTP call (web abort semantics).
-    private suspend fun awaitCall(call: Call<ResponseBody>): String =
-        suspendCancellableCoroutine { cont ->
-            cont.invokeOnCancellation {
-                try {
-                    call.cancel()
-                } catch (_: Exception) {
-                    SilentFail.note("VibeApi.awaitCall:521")
-                }
-            }
-            call.enqueue(object : Callback<ResponseBody> {
-                override fun onResponse(call: Call<ResponseBody>, res: Response<ResponseBody>) {
-                    try {
-                        if (!res.isSuccessful) {
-                            // Retrofit never auto-closes errorBody(): shut it on every
-                            // failure path or the connection leaks.
-                            try {
-                                res.errorBody()?.close()
-                            } catch (_: Exception) {
-                                SilentFail.note("VibeApi.onResponse:533")
-                            }
-                            if (res.code() == 401) {
-                                cont.resumeWithException(
-                                    AuthException("密码错/登录过期，请重登 (HTTP 401)")
-                                )
-                            } else {
-                                cont.resumeWithException(
-                                    RuntimeException("Request HTTP ${res.code()} ${res.message()}")
-                                )
-                            }
-                            return
-                        }
-                        val body = res.body()?.string()
-                            ?: throw RuntimeException("Request HTTP ${res.code()}: empty body")
-                        cont.resume(body)
-                    } catch (e: Exception) {
-                        cont.resumeWithException(e)
-                    }
-                }
-
-                override fun onFailure(call: Call<ResponseBody>, t: Throwable) {
-                    try {
-                        cont.resumeWithException(
-                            RuntimeException("Request failed: ${t.message ?: t.javaClass.simpleName}", t)
-                        )
-                    } catch (_: IllegalStateException) {
-                        SilentFail.note("VibeApi.onFailure:560")
-                    }
-                }
-            })
+    /** 非 2xx 统一错误映射；401（auth401=true 时）抛 [AuthException] 供 [authed] 静默续期。 */
+    private fun httpFailure(
+        res: okhttp3.Response,
+        body: String,
+        prefix: String = "Request ",
+        auth401: Boolean = true
+    ): Nothing {
+        if (auth401 && res.code == 401) throw AuthException("密码错/登录过期，请重登 (HTTP 401)")
+        val msg = try {
+            JSONObject(body).optString("message", res.message)
+        } catch (_: Exception) {
+            res.message
         }
+        throw RuntimeException(prefix + "HTTP " + res.code + " " + msg)
+    }
+
+    /** 可取消的文本请求执行器：协程取消即 call.cancel()，解析异常原样透传。 */
+    private suspend fun executeText(
+        client: OkHttpClient,
+        req: Request,
+        prefix: String = "Request ",
+        auth401: Boolean = true,
+        useBodyMessage: Boolean = true
+    ): String = client.newCall(req).awaitBody { res ->
+        val body = res.body?.string() ?: throw RuntimeException("Empty body")
+        if (!res.isSuccessful) httpFailure(res, if (useBodyMessage) body else "", prefix, auth401)
+        body
+    }
 
     private fun checkEnvelope(root: JSONObject, what: String): JSONObject {
         val code = root.optInt("code", -1)
@@ -671,7 +587,15 @@ object VibeApi {
         size: Int = 20,
         platform: String? = null
     ): SearchResult {
-        val body = awaitCall(service.search(keyword, page, size, platform))
+        val url = (BASE_URL + "api/songs/search").toHttpUrlOrNull()
+            ?.newBuilder()
+            ?.addQueryParameter("keyword", keyword)
+            ?.addQueryParameter("page", page.toString())
+            ?.addQueryParameter("size", size.toString())
+            ?.apply { if (platform != null) addQueryParameter("platform", platform) }
+            ?.build()
+            ?: throw RuntimeException("Invalid search URL")
+        val body = executeText(okHttp, Request.Builder().url(url).get().build(), useBodyMessage = false)
         return parseSearch(body)
     }
 
@@ -776,281 +700,55 @@ object VibeApi {
     }
 
     private suspend fun rawPutInner(path: String, jsonBody: String): String =
-        suspendCancellableCoroutine { cont ->
-            val req = Request.Builder()
+        executeText(
+            okHttp,
+            Request.Builder()
                 .url(BASE_URL + path)
                 .put(jsonBody.toRequestBody("application/json; charset=utf-8".toMediaType()))
                 .build()
-            val call = okHttp.newCall(req)
-            cont.invokeOnCancellation {
-                try {
-                    call.cancel()
-                } catch (_: Exception) {
-                    SilentFail.note("VibeApi.rawPutInner:700")
-                }
-            }
-            call.enqueue(object : okhttp3.Callback {
-                override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
-                    try {
-                        cont.resumeWithException(
-                            RuntimeException("Request failed: ${e.message ?: e.javaClass.simpleName}", e)
-                        )
-                    } catch (_: IllegalStateException) {
-                        SilentFail.note("VibeApi.onFailure:710")
-                    }
-                }
-
-                override fun onResponse(call: okhttp3.Call, res: okhttp3.Response) {
-                    try {
-                        res.use {
-                            if (!it.isSuccessful) {
-                                if (it.code == 401) {
-                                    cont.resumeWithException(
-                                        AuthException("密码错/登录过期，请重登 (HTTP 401)")
-                                    )
-                                } else {
-                                    val msg = try {
-                                        JSONObject(it.body?.string().orEmpty())
-                                            .optString("message", it.message)
-                                    } catch (_: Exception) {
-                                        it.message
-                                    }
-                                    cont.resumeWithException(
-                                        RuntimeException("Request HTTP ${it.code} $msg")
-                                    )
-                                }
-                                return
-                            }
-                            cont.resume(it.body?.string() ?: throw RuntimeException("Empty body"))
-                        }
-                    } catch (e: Exception) {
-                        cont.resumeWithException(e)
-                    }
-                }
-            })
-        }
+        )
 
     private suspend fun rawGetInner(path: String): String =
-        suspendCancellableCoroutine { cont ->
-            val req = Request.Builder().url(BASE_URL + path).get().build()
-            val call = okHttp.newCall(req)
-            cont.invokeOnCancellation {
-                try {
-                    call.cancel()
-                } catch (_: Exception) {
-                    SilentFail.note("VibeApi.rawGetInner:752")
-                }
-            }
-            call.enqueue(object : okhttp3.Callback {
-                override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
-                    try {
-                        cont.resumeWithException(
-                            RuntimeException("Request failed: ${e.message ?: e.javaClass.simpleName}", e)
-                        )
-                    } catch (_: IllegalStateException) {
-                        SilentFail.note("VibeApi.onFailure:762")
-                    }
-                }
-
-                override fun onResponse(call: okhttp3.Call, res: okhttp3.Response) {
-                    try {
-                        res.use {
-                            if (!it.isSuccessful) {
-                                if (it.code == 401) {
-                                    cont.resumeWithException(
-                                        AuthException("密码错/登录过期，请重登 (HTTP 401)")
-                                    )
-                                } else {
-                                    cont.resumeWithException(
-                                        RuntimeException("Request HTTP ${it.code} ${it.message}")
-                                    )
-                                }
-                                return
-                            }
-                            cont.resume(it.body?.string() ?: throw RuntimeException("Empty body"))
-                        }
-                    } catch (e: Exception) {
-                        cont.resumeWithException(e)
-                    }
-                }
-            })
-        }
+        executeText(okHttp, Request.Builder().url(BASE_URL + path).get().build(), useBodyMessage = false)
 
     private suspend fun rawPostInner(path: String, jsonBody: String): String =
-        suspendCancellableCoroutine { cont ->
-            val req = Request.Builder()
+        executeText(
+            okHttp,
+            Request.Builder()
                 .url(BASE_URL + path)
                 .post(jsonBody.toRequestBody("application/json; charset=utf-8".toMediaType()))
                 .build()
-            val call = okHttp.newCall(req)
-            cont.invokeOnCancellation {
-                try {
-                    call.cancel()
-                } catch (_: Exception) {
-                    SilentFail.note("VibeApi.rawPostInner:801")
-                }
-            }
-            call.enqueue(object : okhttp3.Callback {
-                override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
-                    try {
-                        cont.resumeWithException(
-                            RuntimeException("Request failed: ${e.message ?: e.javaClass.simpleName}", e)
-                        )
-                    } catch (_: IllegalStateException) {
-                        SilentFail.note("VibeApi.onFailure:811")
-                    }
-                }
-
-                override fun onResponse(call: okhttp3.Call, res: okhttp3.Response) {
-                    try {
-                        res.use {
-                            if (!it.isSuccessful) {
-                                if (it.code == 401) {
-                                    cont.resumeWithException(
-                                        AuthException("密码错/登录过期，请重登 (HTTP 401)")
-                                    )
-                                } else {
-                                    val msg = try {
-                                        JSONObject(it.body?.string().orEmpty())
-                                            .optString("message", it.message)
-                                    } catch (_: Exception) {
-                                        it.message
-                                    }
-                                    cont.resumeWithException(
-                                        RuntimeException("Request HTTP ${it.code} $msg")
-                                    )
-                                }
-                                return
-                            }
-                            cont.resume(it.body?.string() ?: throw RuntimeException("Empty body"))
-                        }
-                    } catch (e: Exception) {
-                        cont.resumeWithException(e)
-                    }
-                }
-            })
-        }
+        )
 
     private suspend fun rawDeleteInner(path: String): String =
-        suspendCancellableCoroutine { cont ->
-            val req = Request.Builder().url(BASE_URL + path).delete().build()
-            val call = okHttp.newCall(req)
-            cont.invokeOnCancellation {
-                try {
-                    call.cancel()
-                } catch (_: Exception) {
-                    SilentFail.note("VibeApi.rawDeleteInner:853")
-                }
+        executeText(
+            okHttp,
+            Request.Builder().url(BASE_URL + path).delete().build()
+        )
+
+    suspend fun login(username: String, password: String): LoginResult {
+        val json = JSONObject()
+            .put("username", username)
+            .put("password", password)
+            .toString()
+        val req = Request.Builder()
+            .url(BASE_URL + "api/auth/login")
+            .post(json.toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .build()
+        return okHttp.newCall(req).awaitBody { res ->
+            val body = res.body?.string().orEmpty()
+            if (!res.isSuccessful) httpFailure(res, body, "Login failed: ")
+            val base = parseLogin(body)
+            // Cookie-only credential: adopt THIS response's HttpOnly VIBE_REFRESH
+            // Set-Cookie when the JSON body has no refreshToken; body wins when present.
+            val ck = refreshCookieFromResponse(res)
+            if (base.refreshToken.isBlank() && ck.isNotBlank()) {
+                base.copy(refreshToken = ck)
+            } else {
+                base
             }
-            call.enqueue(object : okhttp3.Callback {
-                override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
-                    try {
-                        cont.resumeWithException(
-                            RuntimeException("Request failed: ${e.message ?: e.javaClass.simpleName}", e)
-                        )
-                    } catch (_: IllegalStateException) {
-                        SilentFail.note("VibeApi.onFailure:863")
-                    }
-                }
-
-                override fun onResponse(call: okhttp3.Call, res: okhttp3.Response) {
-                    try {
-                        res.use {
-                            if (!it.isSuccessful) {
-                                if (it.code == 401) {
-                                    cont.resumeWithException(
-                                        AuthException("密码错/登录过期，请重登 (HTTP 401)")
-                                    )
-                                } else {
-                                    val msg = try {
-                                        JSONObject(it.body?.string().orEmpty())
-                                            .optString("message", it.message)
-                                    } catch (_: Exception) {
-                                        it.message
-                                    }
-                                    cont.resumeWithException(
-                                        RuntimeException("Request HTTP ${it.code} $msg")
-                                    )
-                                }
-                                return
-                            }
-                            cont.resume(it.body?.string() ?: throw RuntimeException("Empty body"))
-                        }
-                    } catch (e: Exception) {
-                        cont.resumeWithException(e)
-                    }
-                }
-            })
         }
-
-    suspend fun login(username: String, password: String): LoginResult =
-        suspendCoroutine { cont ->
-            val json = JSONObject()
-                .put("username", username)
-                .put("password", password)
-                .toString()
-            val req = Request.Builder()
-                .url(BASE_URL + "api/auth/login")
-                .post(json.toRequestBody("application/json; charset=utf-8".toMediaType()))
-                .build()
-            okHttp.newCall(req).enqueue(object : okhttp3.Callback {
-                override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
-                    try {
-                        cont.resumeWithException(
-                            RuntimeException("Login failed: ${e.message ?: e.javaClass.simpleName}", e)
-                        )
-                    } catch (_: IllegalStateException) {
-                        SilentFail.note("VibeApi.onFailure:914")
-                    }
-                }
-
-                override fun onResponse(call: okhttp3.Call, res: okhttp3.Response) {
-                    try {
-                        res.use {
-                            val body = it.body?.string().orEmpty()
-                            if (!it.isSuccessful) {
-                                if (it.code == 401) {
-                                    cont.resumeWithException(AuthException("密码错/登录过期，请重登 (HTTP 401)"))
-                                } else {
-                                    val msg = try {
-                                        JSONObject(body).optString("message", it.message)
-                                    } catch (_: Exception) {
-                                        it.message
-                                    }
-                                    cont.resumeWithException(
-                                        RuntimeException("Login failed: HTTP ${it.code} $msg")
-                                    )
-                                }
-                                return
-                            }
-                            try {
-                                val base = parseLogin(body)
-                                // Cookie-only credential: the login JSON body
-                                // never carries refreshToken (HttpOnly
-                                // VIBE_REFRESH Set-Cookie only). Adopt THIS
-                                // response's cookie value so the existing
-                                // AuthStore.save(..., refreshToken) call in
-                                // the caller persists it for cold-start
-                                // renew. Body stays authoritative when
-                                // present; parseLogin itself is untouched.
-                                val ck = refreshCookieFromResponse(it)
-                                cont.resume(
-                                    if (base.refreshToken.isBlank() && ck.isNotBlank()) {
-                                        base.copy(refreshToken = ck)
-                                    } else {
-                                        base
-                                    }
-                                )
-                            } catch (e: Exception) {
-                                cont.resumeWithException(e)
-                            }
-                        }
-                    } catch (e: Exception) {
-                        cont.resumeWithException(e)
-                    }
-                }
-            })
-        }
+    }
 
     fun parseLogin(json: String): LoginResult {
         val root = JSONObject(json)
@@ -1645,70 +1343,27 @@ object VibeApi {
         return AvatarUploadResult(url, user)
     }
 
-    suspend fun register(username: String, password: String, nickname: String?, inviteCode: String? = null): LoginResult =
-        suspendCoroutine { cont ->
-            val req = Request.Builder()
-                .url(BASE_URL + "api/auth/register")
-                .post(
-                    buildRegisterBody(username, password, nickname, inviteCode)
-                        .toRequestBody("application/json; charset=utf-8".toMediaType())
-                )
-                .build()
-            // No Bearer on register (no token yet); no silent-refresh retry.
-            okHttp.newCall(req).enqueue(object : okhttp3.Callback {
-                override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
-                    try {
-                        cont.resumeWithException(
-                            RuntimeException("Register failed: ${e.message ?: e.javaClass.simpleName}", e)
-                        )
-                    } catch (_: IllegalStateException) {
-                        SilentFail.note("VibeApi.onFailure:1539")
-                    }
-                }
-
-                override fun onResponse(call: okhttp3.Call, res: okhttp3.Response) {
-                    try {
-                        res.use {
-                            val body = it.body?.string().orEmpty()
-                            if (!it.isSuccessful) {
-                                val msg = try {
-                                    JSONObject(body).optString("message", it.message)
-                                } catch (_: Exception) {
-                                    it.message
-                                }
-                                cont.resumeWithException(
-                                    RuntimeException("Register failed: HTTP ${it.code} $msg")
-                                )
-                                return
-                            }
-                            try {
-                                val base = parseRegister(body)
-                                // Cookie-only credential: the register JSON body
-                                // never carries refreshToken (HttpOnly
-                                // VIBE_REFRESH Set-Cookie only). Adopt THIS
-                                // response's cookie value so the existing
-                                // AuthStore.save(..., refreshToken) call in
-                                // the caller persists it for cold-start
-                                // renew. Body stays authoritative when
-                                // present; parseRegister itself is untouched.
-                                val ck = refreshCookieFromResponse(it)
-                                cont.resume(
-                                    if (base.refreshToken.isBlank() && ck.isNotBlank()) {
-                                        base.copy(refreshToken = ck)
-                                    } else {
-                                        base
-                                    }
-                                )
-                            } catch (e: Exception) {
-                                cont.resumeWithException(e)
-                            }
-                        }
-                    } catch (e: Exception) {
-                        cont.resumeWithException(e)
-                    }
-                }
-            })
+    suspend fun register(username: String, password: String, nickname: String?, inviteCode: String? = null): LoginResult {
+        val req = Request.Builder()
+            .url(BASE_URL + "api/auth/register")
+            .post(
+                buildRegisterBody(username, password, nickname, inviteCode)
+                    .toRequestBody("application/json; charset=utf-8".toMediaType())
+            )
+            .build()
+        // 注册 401 是业务错误（如邀请码/账号冲突），不触发静默续期（auth401=false）。
+        return okHttp.newCall(req).awaitBody { res ->
+            val body = res.body?.string().orEmpty()
+            if (!res.isSuccessful) httpFailure(res, body, "Register failed: ", auth401 = false)
+            val base = parseRegister(body)
+            val ck = refreshCookieFromResponse(res)
+            if (base.refreshToken.isBlank() && ck.isNotBlank()) {
+                base.copy(refreshToken = ck)
+            } else {
+                base
+            }
         }
+    }
 
     suspend fun changePassword(oldPassword: String, newPassword: String) {
         val body = rawPost("api/auth/change-password", buildChangePasswordBody(oldPassword, newPassword))
@@ -1754,78 +1409,31 @@ object VibeApi {
         filename: String,
         contentType: String,
         bg: Boolean
-    ): AvatarUploadResult =
-        suspendCancellableCoroutine { cont ->
-            val mediaType = try {
-                contentType.toMediaType()
-            } catch (_: Exception) {
-                "image/jpeg".toMediaType()
-            }
-            val multipart = okhttp3.MultipartBody.Builder()
-                .setType(okhttp3.MultipartBody.FORM)
-                .addFormDataPart(
-                    AVATAR_PART_NAME,
-                    filename,
-                    bytes.toRequestBody(mediaType)
-                )
-                .build()
-            val token = AuthToken.token
-            val builder = Request.Builder()
-                .url(BASE_URL + path)
-                .post(multipart)
-            if (token.isNotBlank()) builder.header("Authorization", "Bearer $token")
-            val call = okHttp.newCall(builder.build())
-            cont.invokeOnCancellation {
-                try {
-                    call.cancel()
-                } catch (_: Exception) {
-                    SilentFail.note("VibeApi.uploadImageOnce:1656")
-                }
-            }
-            call.enqueue(object : okhttp3.Callback {
-                override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
-                    try {
-                        cont.resumeWithException(
-                            RuntimeException("Upload failed: ${e.message ?: e.javaClass.simpleName}", e)
-                        )
-                    } catch (_: IllegalStateException) {
-                        SilentFail.note("VibeApi.onFailure:1666")
-                    }
-                }
-
-                override fun onResponse(call: okhttp3.Call, res: okhttp3.Response) {
-                    try {
-                        res.use {
-                            val body = it.body?.string().orEmpty()
-                            if (!it.isSuccessful) {
-                                if (it.code == 401) {
-                                    cont.resumeWithException(
-                                        AuthException("密码错/登录过期，请重登 (HTTP 401)")
-                                    )
-                                } else {
-                                    val msg = try {
-                                        JSONObject(body).optString("message", it.message)
-                                    } catch (_: Exception) {
-                                        it.message
-                                    }
-                                    cont.resumeWithException(
-                                        RuntimeException("Upload failed: HTTP ${it.code} $msg")
-                                    )
-                                }
-                                return
-                            }
-                            try {
-                                cont.resume(parseAvatarResult(body, bg))
-                            } catch (e: Exception) {
-                                cont.resumeWithException(e)
-                            }
-                        }
-                    } catch (e: Exception) {
-                        cont.resumeWithException(e)
-                    }
-                }
-            })
+    ): AvatarUploadResult {
+        val mediaType = try {
+            contentType.toMediaType()
+        } catch (_: Exception) {
+            "image/jpeg".toMediaType()
         }
+        val multipart = okhttp3.MultipartBody.Builder()
+            .setType(okhttp3.MultipartBody.FORM)
+            .addFormDataPart(
+                AVATAR_PART_NAME,
+                filename,
+                bytes.toRequestBody(mediaType)
+            )
+            .build()
+        val token = AuthToken.token
+        val builder = Request.Builder()
+            .url(BASE_URL + path)
+            .post(multipart)
+        if (token.isNotBlank()) builder.header("Authorization", "Bearer $token")
+        return okHttp.newCall(builder.build()).awaitBody { res ->
+            val body = res.body?.string().orEmpty()
+            if (!res.isSuccessful) httpFailure(res, body, "Upload failed: ")
+            parseAvatarResult(body, bg)
+        }
+    }
 
     suspend fun uploadAvatar(bytes: ByteArray, filename: String, contentType: String): AvatarUploadResult =
         uploadImage("api/auth/avatar", bytes, filename, contentType, bg = false)
@@ -1833,41 +1441,16 @@ object VibeApi {
     suspend fun uploadBgImage(bytes: ByteArray, filename: String, contentType: String): AvatarUploadResult =
         uploadImage("api/auth/bg-image", bytes, filename, contentType, bg = true)
 
-    /** Best-effort server logout: never throws (app always clears local tokens). */
+    /** Best-effort server logout: 除协程取消外不抛异常（本地 token 总会清理）。 */
     suspend fun logoutBestEffort(): Boolean = try {
         val token = AuthToken.token
         val builder = Request.Builder()
             .url(BASE_URL + "api/auth/logout")
             .post("{}".toRequestBody("application/json; charset=utf-8".toMediaType()))
         if (token.isNotBlank()) builder.header("Authorization", "Bearer $token")
-        val res = suspendCoroutine<okhttp3.Response> { cont ->
-            okHttp.newCall(builder.build()).enqueue(object : okhttp3.Callback {
-                override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
-                    try {
-                        cont.resumeWithException(e)
-                    } catch (_: IllegalStateException) {
-                        SilentFail.note("VibeApi.onFailure:1723")
-                    }
-                }
-
-                override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
-                    try {
-                        cont.resume(response)
-                    } catch (_: IllegalStateException) {
-                        try {
-                            response.close()
-                        } catch (_: Exception) {
-                            SilentFail.note("VibeApi.onResponse:1734")
-                        }
-                    }
-                }
-            })
-        }
-        try {
-            res.use { it.isSuccessful }
-        } catch (_: Exception) {
-            false
-        }
+        okHttp.newCall(builder.build()).awaitBody { it.isSuccessful }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
     } catch (_: Exception) {
         false
     }
@@ -1903,49 +1486,7 @@ object VibeApi {
             .apply {
                 if (token.isNotBlank()) header("Authorization", "Bearer $token")
             }.build()
-        val body: String = suspendCancellableCoroutine { cont ->
-            val call = client.newCall(req)
-            cont.invokeOnCancellation {
-                try {
-                    call.cancel()
-                } catch (_: Exception) {
-                    SilentFail.note("VibeApi.toggleFavoriteOnce:1786")
-                }
-            }
-            call.enqueue(object : okhttp3.Callback {
-                override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
-                    try {
-                        cont.resumeWithException(
-                            RuntimeException("Request failed: ${e.message ?: e.javaClass.simpleName}", e)
-                        )
-                    } catch (_: IllegalStateException) {
-                        SilentFail.note("VibeApi.onFailure:1796")
-                    }
-                }
-
-                override fun onResponse(call: okhttp3.Call, res: okhttp3.Response) {
-                    try {
-                        res.use {
-                            if (!it.isSuccessful) {
-                                if (it.code == 401) {
-                                    cont.resumeWithException(
-                                        AuthException("密码错/登录过期，请重登 (HTTP 401)")
-                                    )
-                                } else {
-                                    cont.resumeWithException(
-                                        RuntimeException("Request HTTP ${it.code} ${it.message}")
-                                    )
-                                }
-                                return
-                            }
-                            cont.resume(it.body?.string() ?: throw RuntimeException("Empty body"))
-                        }
-                    } catch (e: Exception) {
-                        cont.resumeWithException(e)
-                    }
-                }
-            })
-        }
+        val body = executeText(client, req, useBodyMessage = false)
         return parseToggleResult(body)
     }
 
@@ -2046,84 +1587,32 @@ object VibeApi {
     suspend fun reportPlay(song: Song) {
         try {
             rawGetInner(buildPlayReportPath(song))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
-            SilentFail.note("VibeApi.reportPlay:1917")
+            SilentFail.note("VibeApi.reportPlay")
         }
     }
 
-    suspend fun fetchStreamBytes(url: String): ByteArray =
-        suspendCancellableCoroutine { cont ->
-            val req = Request.Builder().url(url).get().build()
-            val call = okHttp.newCall(req)
-            cont.invokeOnCancellation {
-                try {
-                    call.cancel()
-                } catch (_: Exception) {
-                    SilentFail.note("VibeApi.fetchStreamBytes:1929")
-                }
+    suspend fun fetchStreamBytes(url: String): ByteArray {
+        val req = Request.Builder().url(url).get().build()
+        return okHttp.newCall(req).awaitBody { res ->
+            if (!res.isSuccessful) throw RuntimeException("下载失败：HTTP ${res.code} ${res.message}")
+            val ct = res.header("Content-Type").orEmpty()
+            if (!ct.startsWith("audio/", ignoreCase = true)) {
+                throw RuntimeException("下载失败：非音频内容 ($ct)")
             }
-            call.enqueue(object : okhttp3.Callback {
-                override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
-                    try {
-                        cont.resumeWithException(
-                            RuntimeException("下载失败：${e.message ?: e.javaClass.simpleName}", e)
-                        )
-                    } catch (_: IllegalStateException) {
-                        SilentFail.note("VibeApi.onFailure:1939")
-                    }
-                }
-
-                override fun onResponse(call: okhttp3.Call, res: okhttp3.Response) {
-                    try {
-                        res.use {
-                            if (!it.isSuccessful) {
-                                cont.resumeWithException(
-                                    RuntimeException("下载失败：HTTP ${it.code} ${it.message}")
-                                )
-                                return
-                            }
-                            val ct = it.header("Content-Type").orEmpty()
-                            if (!ct.startsWith("audio/", ignoreCase = true)) {
-                                cont.resumeWithException(
-                                    RuntimeException("下载失败：非音频内容 ($ct)")
-                                )
-                                return
-                            }
-                            val bytes = it.body?.bytes()
-                            if (bytes == null || bytes.isEmpty()) {
-                                cont.resumeWithException(RuntimeException("下载失败：空内容"))
-                                return
-                            }
-                            if (bytes.size < MIN_AUDIO_BYTES) {
-                                cont.resumeWithException(
-                                    RuntimeException("下载失败：内容过小，可能不是有效音频")
-                                )
-                                return
-                            }
-                            if (!looksLikeAudio(bytes)) {
-                                cont.resumeWithException(
-                                    RuntimeException("下载失败：内容不是有效音频")
-                                )
-                                return
-                            }
-                            cont.resume(bytes)
-                        }
-                    } catch (e: Exception) {
-                        try {
-                            cont.resumeWithException(
-                                RuntimeException("下载失败：${e.message ?: e.javaClass.simpleName}", e)
-                            )
-                        } catch (_: IllegalStateException) {
-                            SilentFail.note("VibeApi.onResponse:1984")
-                        }
-                    }
-                }
-            })
+            val bytes = try {
+                res.body?.bytes()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                throw RuntimeException("下载失败：${e.message ?: e.javaClass.simpleName}", e)
+            }
+            if (bytes == null || bytes.isEmpty()) throw RuntimeException("下载失败：空内容")
+            if (bytes.size < MIN_AUDIO_BYTES) throw RuntimeException("下载失败：内容过小，可能不是有效音频")
+            if (!looksLikeAudio(bytes)) throw RuntimeException("下载失败：内容不是有效音频")
+            bytes
         }
-}
-
-// Small helper to avoid resuming a cancelled continuation.
-private fun kotlin.coroutines.CoroutineContext.isActiveCompat(): Boolean {
-    val job = (this[kotlinx.coroutines.Job] as? kotlinx.coroutines.Job) ?: return true
-    return job.isActive
+    }
 }
