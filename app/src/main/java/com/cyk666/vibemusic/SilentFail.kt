@@ -1,7 +1,37 @@
 package com.cyk666.vibemusic
 
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * 非致命上报限流器（时间注入、纯内存、可单测）：
+ * - 同一 code 在 [perCodeCooldownMs] 内最多放行一次；
+ * - 任意两次放行的全局间隔不小于 [minGlobalGapMs]，防集中爆发打爆崩溃后台。
+ */
+internal class SilentFailRateLimiter(
+    private val perCodeCooldownMs: Long = 5 * 60_000L,
+    private val minGlobalGapMs: Long = 30_000L
+) {
+    private val lastByCode = HashMap<String, Long>()
+    private var lastGlobalMs: Long = Long.MIN_VALUE
+
+    @Synchronized
+    fun tryAcquire(code: String, nowMs: Long): Boolean {
+        if (lastGlobalMs != Long.MIN_VALUE && nowMs - lastGlobalMs < minGlobalGapMs) return false
+        val last = lastByCode[code]
+        if (last != null && nowMs - last < perCodeCooldownMs) return false
+        lastGlobalMs = nowMs
+        lastByCode[code] = nowMs
+        return true
+    }
+
+    @Synchronized
+    fun reset() {
+        lastByCode.clear()
+        lastGlobalMs = Long.MIN_VALUE
+    }
+}
 
 /**
  * In-memory tally of swallowed exceptions.
@@ -19,11 +49,10 @@ import java.util.concurrent.atomic.AtomicInteger
  *  - a per-code counter (what failed, how often)
  *  - a bounded ring of the last [RING_MAX] codes (ordering for crash triage)
  *
- * Nothing is persisted. The value is realized in-process: Bugly's crash
- * callback reads [summary] at crash time (see `VibeApp.initBugly`), so a crash
- * report carries "which silent paths had already been failing" without any
- * steady-state cost. Allocation is one counter increment plus a short string
- * constant; safe from any thread, never throws, never blocks on disk.
+ * Counts are never persisted. The value is realized in two ways once Bugly
+ * is initialized (`VibeApp.initBugly`): [summary] rides on crash reports, and
+ * rate-limited non-fatal reports go to Bugly on a daemon thread. Counting
+ * itself never throws, never blocks on disk or network.
  */
 object SilentFail {
 
@@ -37,6 +66,19 @@ object SilentFail {
     private val ring = ArrayDeque<String>(RING_MAX)
     private val lock = Any()
 
+    @Volatile
+    private var nonFatalReporter: ((Throwable, String) -> Unit)? = null
+
+    private val limiter = SilentFailRateLimiter()
+    private val reportExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "silent-fail-report").apply { isDaemon = true }
+    }
+
+    /** 注入非致命异常上报器（生产由 VibeApp 接 Bugly postCatchedException；测试可注入桩）。 */
+    internal fun setNonFatalReporter(reporter: ((Throwable, String) -> Unit)?) {
+        nonFatalReporter = reporter
+    }
+
     /** Wall-clock ms of the most recent note; 0 when nothing was swallowed yet. */
     @Volatile
     var lastTsMs: Long = 0L
@@ -45,8 +87,14 @@ object SilentFail {
     /**
      * Record one swallowed failure. [code] should be stable and greppable,
      * e.g. `"PlaybackService.restoreQueue"` — not a free-form message.
+     * 计数/环同步写内存；非致命上报经限流后投到独立守护线程，绝不阻塞或抛出到宿主路径。
      */
-    fun note(code: String) {
+    fun note(code: String) = record(code, null)
+
+    /** 带原始异常的重载：上报载荷保留 cause 链，message 带稳定 [code] 便于聚合。 */
+    fun note(code: String, error: Throwable?) = record(code, error)
+
+    private fun record(code: String, error: Throwable?) {
         if (code.isBlank()) return
         val counter = counts[code]
         when {
@@ -56,10 +104,26 @@ object SilentFail {
             // ring but absent from the counters would make the summary lie).
             else -> return
         }
-        lastTsMs = System.currentTimeMillis()
+        val now = System.currentTimeMillis()
+        lastTsMs = now
         synchronized(lock) {
             if (ring.size >= RING_MAX) ring.removeFirst()
             ring.addLast(code)
+        }
+        val reporter = nonFatalReporter ?: return
+        if (!limiter.tryAcquire(code, now)) return
+        val summaryText = summary()
+        val payload = IllegalStateException("SilentFail: " + code, error)
+        try {
+            reportExecutor.execute {
+                try {
+                    reporter(payload, summaryText)
+                } catch (_: Exception) {
+                    // 上报通道自身异常绝不反噬宿主流程
+                }
+            }
+        } catch (_: Exception) {
+            // 执行器极端拒绝场景忽略，内存计数已完成
         }
     }
 
@@ -84,10 +148,12 @@ object SilentFail {
         }
     }
 
-    /** Test hook: clear all state so cases stay independent. */
+    /** Test hook: clear all state (含上报器与限流状态) so cases stay independent. */
     fun resetForTest() {
         counts.clear()
         synchronized(lock) { ring.clear() }
         lastTsMs = 0L
+        nonFatalReporter = null
+        limiter.reset()
     }
 }

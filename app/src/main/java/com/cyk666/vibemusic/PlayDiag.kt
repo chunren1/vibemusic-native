@@ -1,16 +1,20 @@
 package com.cyk666.vibemusic
 
 import android.content.Context
-import androidx.core.content.edit
+import android.content.SharedPreferences
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /**
- * 播放诊断（同步 SharedPreferences，**跨进程死亡保留**）。
+ * 播放诊断（内存镜像即时读写 + 单线程异步落盘 SharedPreferences，**跨进程死亡保留**）。
  *
  * 用途：定位"被清后台后通知播放键没反应"这类只能真机复现的问题——在每个关键节点
- * 覆盖写入一条「事件码 + 时间戳」，设置页只读展示最近一条。复现一次后就能判断卡在哪环：
+ * 覆盖写入一条「事件码 + 时间戳」。设置页不向用户展示诊断，排障时经 adb 读取落盘数据；
+ * `shouldShowKilledHint` 与崩溃回调直接读内存镜像。复现一次后就能判断卡在哪环：
  *
  * - 完全没有新记录 → 按键事件根本没到 App（系统/厂商层，通知是僵尸卡片）
  * - cold → 进程曾被系统清理（服务冷启动）
@@ -34,7 +38,27 @@ object PlayDiag {
     private const val KEY_RING = "ring_entries"
 
     /** 环形缓冲容量上限（只保留最近 N 条；有界，不会无限增长）。 */
-    const val RING_MAX = 12
+    const val RING_MAX = 32
+
+    /** observe 旁路事件的合并落盘窗口；主槽 mark 立即排队到单线程写盘。 */
+    private const val OBSERVE_DEBOUNCE_MS = 300L
+
+    private val lock = Any()
+    private val executor = ScheduledThreadPoolExecutor(1) { r ->
+        Thread(r, "play-diag-io").apply { isDaemon = true }
+    }.apply { removeOnCancelPolicy = true }
+
+    @Volatile
+    private var appContext: Context? = null
+
+    private var loadedSp: SharedPreferences? = null
+    private var loaded = false
+    private var lastCodeMem = ""
+    private var lastTsMem = 0L
+    private var seqMem = 0L
+    private val entriesMem = ArrayList<DiagEntry>()
+    private var dirty = false
+    private var pendingFlush: ScheduledFuture<*>? = null
 
     /** 覆盖写入最近一条诊断记录（任何异常都不抛）。语义与历史版本完全一致。 */
     fun mark(context: Context, code: String) = record(context, code, primary = true)
@@ -49,60 +73,154 @@ object PlayDiag {
      */
     fun observe(context: Context, code: String) = record(context, code, primary = false)
 
+    private fun sharedPrefs(context: Context): SharedPreferences =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private fun loadLocked(sp: SharedPreferences) {
+        if (loaded && loadedSp === sp) return
+        loadedSp = sp
+        lastCodeMem = sp.getString(KEY_CODE, "").orEmpty()
+        lastTsMem = sp.getLong(KEY_TS, 0L)
+        seqMem = sp.getLong(KEY_SEQ, 0L)
+        entriesMem.clear()
+        entriesMem.addAll(parseDiagRing(sp.getString(KEY_RING, "").orEmpty()).takeLast(RING_MAX))
+        dirty = false
+        loaded = true
+    }
+
+    /** 调用方持 lock：只改内存状态与排期，绝不碰磁盘。 */
     private fun record(context: Context, code: String, primary: Boolean) {
         try {
-            val sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val seq = sp.getLong(KEY_SEQ, 0L) + 1L
-            val now = System.currentTimeMillis()
-            val ring = appendDiagEntry(
-                sp.getString(KEY_RING, "").orEmpty(),
-                DiagEntry(now, seq, code),
-                RING_MAX
-            )
-            sp.edit {
-                putLong(KEY_SEQ, seq)
-                putString(KEY_RING, ring)
+            val app = context.applicationContext ?: context
+            appContext = app
+            synchronized(lock) {
+                loadLocked(sharedPrefs(app))
+                seqMem += 1L
+                val now = System.currentTimeMillis()
                 if (primary) {
-                    putString(KEY_CODE, code)
-                    putLong(KEY_TS, now)
+                    lastCodeMem = code
+                    lastTsMem = now
+                }
+                entriesMem.add(DiagEntry(now, seqMem, code))
+                while (entriesMem.size > RING_MAX) entriesMem.removeAt(0)
+                dirty = true
+                scheduleFlushLocked(primary)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun scheduleFlushLocked(primary: Boolean) {
+        val pending = pendingFlush
+        if (primary) {
+            if (pending != null && !pending.isDone) pending.cancel(false)
+            pendingFlush = executor.schedule({ flushOnIo() }, 0L, TimeUnit.MILLISECONDS)
+        } else if (pending == null || pending.isDone) {
+            pendingFlush = executor.schedule({ flushOnIo() }, OBSERVE_DEBOUNCE_MS, TimeUnit.MILLISECONDS)
+        }
+    }
+
+    /** 只在 play-diag-io 单线程执行：commit 同步落盘（不触发主线程 QueuedWork 等待）。 */
+    private fun flushOnIo() {
+        val sp: SharedPreferences
+        val code: String
+        val ts: Long
+        val seq: Long
+        val ringStr: String
+        synchronized(lock) {
+            if (!dirty) return
+            val s = loadedSp ?: return
+            sp = s
+            code = lastCodeMem
+            ts = lastTsMem
+            seq = seqMem
+            ringStr = entriesMem.joinToString(ENTRY_SEP) { encodeDiagEntry(it) }
+        }
+        try {
+            val ok = sp.edit()
+                .putString(KEY_CODE, code)
+                .putLong(KEY_TS, ts)
+                .putLong(KEY_SEQ, seq)
+                .putString(KEY_RING, ringStr)
+                .commit()
+            if (ok) {
+                synchronized(lock) { dirty = false }
+                if (BuglyReporter.ready) {
+                    try {
+                        appContext?.let {
+                            com.tencent.bugly.crashreport.CrashReport.putUserData(it, "playDiag", code)
+                        }
+                    } catch (_: Exception) {
+                    }
                 }
             }
         } catch (_: Exception) {
         }
-        // Bugly 已初始化时同步一份"面包屑"，崩溃报告里直接可见死前状态；
-        // 未初始化（单测/未填 AppID）时零开销、零行为变化。
-        if (BuglyReporter.ready) {
-            try {
-                com.tencent.bugly.crashreport.CrashReport.putUserData(context, "playDiag", code)
-            } catch (_: Exception) {
-            }
-        }
     }
 
     fun lastCode(context: Context): String = try {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_CODE, "").orEmpty()
+        synchronized(lock) {
+            loadLocked(sharedPrefs(context))
+            lastCodeMem
+        }
     } catch (_: Exception) {
         ""
     }
 
     fun lastTs(context: Context): Long = try {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getLong(KEY_TS, 0L)
+        synchronized(lock) {
+            loadLocked(sharedPrefs(context))
+            lastTsMem
+        }
     } catch (_: Exception) {
         0L
     }
 
     /** 环形缓冲原始串（未解析；异常/无记录返回空串）。 */
     fun ringRaw(context: Context): String = try {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_RING, "").orEmpty()
+        synchronized(lock) {
+            loadLocked(sharedPrefs(context))
+            entriesMem.joinToString(ENTRY_SEP) { encodeDiagEntry(it) }
+        }
     } catch (_: Exception) {
         ""
     }
 
     /** 最近 [n] 条记录，**新 → 旧**排序；无记录或 [n] <= 0 返回空表。 */
-    fun recent(context: Context, n: Int): List<DiagEntry> = recentDiagEntries(ringRaw(context), n)
+    fun recent(context: Context, n: Int): List<DiagEntry> = try {
+        if (n <= 0) emptyList() else synchronized(lock) {
+            loadLocked(sharedPrefs(context))
+            entriesMem.takeLast(n).reversed()
+        }
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    /** 测试钩子：等待已排队的写盘任务执行完。 */
+    internal fun flushForTest(timeoutMs: Long = 2_000L) {
+        if (appContext == null) return
+        executor.submit { flushOnIo() }.get(timeoutMs, TimeUnit.MILLISECONDS)
+    }
+
+    /** 测试钩子：清内存镜像、取消待写任务并清空本地持久化键。 */
+    internal fun resetForTest() {
+        val app = appContext
+        synchronized(lock) {
+            pendingFlush?.cancel(false)
+            pendingFlush = null
+            loadedSp = null
+            loaded = false
+            lastCodeMem = ""
+            lastTsMem = 0L
+            seqMem = 0L
+            entriesMem.clear()
+            dirty = false
+        }
+        try {
+            app?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()?.clear()?.commit()
+        } catch (_: Exception) {
+        }
+    }
 }
 
 // ── 环形缓冲的纯逻辑（无 Android 依赖，可单测）──
@@ -176,7 +294,11 @@ fun mapPlayDiagCode(code: String): String = when {
     code.startsWith("svc-start") -> "服务被拉起（action=${code.substringAfter(":", "无")}）"
     code == "svc-destroy" -> "服务已销毁"
     code == "task-removed" -> "最近任务被划掉（服务未停，2.0.8 有意为之）"
+    code.startsWith("ctrl-rej:") -> "已拒绝外部控制器连接：${code.substringAfter(":")}"
     code.startsWith("ctrl:") -> "控制器连上来：${code.substringAfter(":")}"
+    code == "notif-fav-click" -> "通知栏点击了收藏按钮"
+    code.startsWith("notif-fav-ok:") -> if (code.substringAfter(":") == "true") "通知栏已收藏当前歌曲" else "通知栏已取消收藏"
+    code.startsWith("notif-fav-fail:") -> "通知栏收藏操作失败：${code.substringAfter(":")}"
     code.startsWith("libroot:") -> "库根被查询：${code.substringAfter(":")}"
     code.startsWith("libchildren:") -> "库子级被查询：${code.substringAfter(":")}"
     code == "fgs-denied" -> "前台服务启动被系统拒绝（静默失败）"

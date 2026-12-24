@@ -4,6 +4,7 @@ import android.content.Context
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -23,6 +24,12 @@ import org.robolectric.RuntimeEnvironment
 class PlayDiagRingTest {
 
     private fun context(): Context = RuntimeEnvironment.getApplication()
+
+    @Before
+    fun setUp() {
+        context().getSharedPreferences("play_diag", Context.MODE_PRIVATE).edit().clear().commit()
+        PlayDiag.resetForTest()
+    }
 
     private fun entry(seq: Long, code: String = "e$seq") =
         DiagEntry(1_700_000_000_000L + seq, seq, code)
@@ -46,12 +53,12 @@ class PlayDiagRingTest {
 
     @Test
     fun append_truncatesHeadPastCapacity() {
-        val codes = (1..15).map { "e$it" }.toTypedArray()
+        val codes = (1..(PlayDiag.RING_MAX + 3)).map { "e$it" }.toTypedArray()
         val ring = ringOf(*codes)
         val seqs = parseDiagRing(ring).map { it.seq }
         assertEquals(PlayDiag.RING_MAX, seqs.size)
-        // 只留最新 12 条：1..3 被截掉
-        assertEquals((4L..15L).toList(), seqs)
+        // 只留最新 RING_MAX 条：最早的 1..3 被截掉
+        assertEquals((4L..(PlayDiag.RING_MAX + 3)).toList(), seqs)
     }
 
     @Test
@@ -126,12 +133,14 @@ class PlayDiagRingTest {
     @Test
     fun ring_staysBoundedAcrossManyMarks() {
         val ctx = context()
-        (1..30).forEach { PlayDiag.observe(ctx, "e$it") }
+        val total = PlayDiag.RING_MAX + 10
+        (1..total).forEach { PlayDiag.observe(ctx, "e$it") }
         val recent = PlayDiag.recent(ctx, 99)
         assertEquals(PlayDiag.RING_MAX, recent.size)
-        assertEquals("e30", recent.first().code)
-        // 新 → 旧：seq 19..30 反向
-        assertEquals((30L downTo 19L).toList(), recent.map { it.seq })
+        assertEquals("e$total", recent.first().code)
+        // 新 → 旧：最新 RING_MAX 条 seq 反向
+        val firstSeq = (total - PlayDiag.RING_MAX + 1).toLong()
+        assertEquals((total.toLong() downTo firstSeq).toList(), recent.map { it.seq })
     }
 
     // ---- 展示 ----

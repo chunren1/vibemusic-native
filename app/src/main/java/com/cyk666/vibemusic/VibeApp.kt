@@ -60,6 +60,7 @@ class VibeApp : Application(), ImageLoaderFactory {
             })
             CrashReport.initCrashReport(this, BUGLY_APP_ID, BuildConfig.DEBUG, strategy)
             BuglyReporter.ready = true
+            SilentFail.setNonFatalReporter { t, _ -> CrashReport.postCatchedException(t) }
         } catch (_: Exception) {
             SilentFail.note("VibeApp.onCrashHandleStart:61")
         }
