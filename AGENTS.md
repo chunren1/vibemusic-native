@@ -10,7 +10,7 @@ VibeMusic 原生 Android 客户端：**纯 Kotlin + Jetpack Compose (Material3)*
 ## 技术栈（冻结，改动需用户批准）
 - Kotlin 2.1.21 · AGP 8.11.1 · Gradle 8.13 · JDK 21（`jvmTarget 17`）
 - compileSdk 36 / minSdk 26 / targetSdk **35**（targetSdk 36 会强制 edge-to-edge 等行为变更，另行决策）
-- Compose BOM 2024.10.00 + Material3 + material-icons-extended；Media3 1.9.4；Retrofit 2.11.0 / OkHttp 4.12.0；Coil 2.6.0；DataStore 1.1.1；Bugly 4.1.9
+- Compose BOM 2024.10.00 + Material3 + material-icons-extended；Media3 1.9.4；OkHttp 4.12.0；Coil 2.6.0；DataStore 1.1.1；Bugly 4.1.9
 - JSON 走 **`org.json`（不用 Moshi）**
 - 测试：JUnit 4.13.2 + Robolectric 4.14.1（用例数以 `./gradlew testDebugUnitTest` 输出为准）
 - 版本单一来源：`gradle/libs.versions.toml`
@@ -28,7 +28,7 @@ apksigner verify app/build/outputs/apk/release/app-release.apk    # 校签名
 ## 目录与分层
 - 代码平铺于 `app/src/main/java/com/cyk666/vibemusic/`；测试在 `app/src/test/java/.../`（数量以 `ls *.kt | wc -l` 为准）
 - 分层 `data → business → presentation`，**禁止跨层**（UI 不得直连网络/存储）
-- 单一属主：`PlaybackService.kt` = 唯一 ExoPlayer 持有者；`MainActivity.kt` = 页面编排与状态宿主（5 个底部 tab + 8 个二级页面，枚举见 `Screen.kt`）；`VibeApi.kt` = 后端契约
+- 单一属主：`PlaybackService.kt` = 唯一 ExoPlayer 持有者；`MainActivity.kt` = 页面编排与状态宿主（4 个底部 tab：首页/搜索/助手/我的，其余页面枚举见 `Screen.kt`）；`VibeApi.kt` = 后端契约
 - 命名：文件/类 `PascalCase`，函数/变量 `camelCase`，常量 `UPPER_SNAKE`；`*Screen.kt`=界面，`*Store.kt`=DataStore，`*Ui`/`UiAtoms.kt`=设计系统，主题在 `UiTheme.kt`
 - 状态：DataStore Preferences（`AuthStore`/`PlaybackStateStore`/`SearchStore`），媒体控制走 `MediaController`
 

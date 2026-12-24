@@ -12,8 +12,8 @@ android {
         applicationId = "com.cyk666.vibemusic"
         minSdk = 26
         targetSdk = 35
-        versionCode = 152
-        versionName = "3.2.16-ai"
+        versionCode = 153
+        versionName = "3.2.17-ai"
     }
 
     // 只有真正打包/签名 Release 的任务才强制要求 keystore 密码；

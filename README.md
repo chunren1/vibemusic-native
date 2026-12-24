@@ -5,11 +5,11 @@
 
 当前版本见 [Releases](https://github.com/chunren1/vibemusic-native/releases)（按 tag 倒序，Gitee 有镜像）；
 版本号唯一来源是 `app/build.gradle.kts`，用例数以 CI 输出为准——这里不写死数字，免得漂。
-发版走 CI 打 tag 直发 GitHub Release（LanShare 传包已退役）；CI 发版前会先跑 `testDebugUnitTest` 作为发布门。
+发版走 CI 打 tag 直发 GitHub Release 并镜像 Gitee（LanShare 传包已退役）。门禁：分支 push 触发 `android-smoke`（4 个 shell 守卫 + 单次 Gradle 跑 `testDebugUnitTest assembleDebug lintRelease`）；tag 触发 `release.yml`（无条件跑 4 个 shell 守卫 + 封面门 + `lintRelease assembleRelease`；单测门优先复用同 commit 的 `android-smoke` 成功记录，找不到或超时回退现场跑 `testDebugUnitTest lintRelease`）→ 签名证书/版本单调/sha256 硬断言 → 发包。
 
 ## 技术栈（版本冻结，升级需批准）
 
-Kotlin 2.1.21 + Compose Material3 + Media3 1.9.4 + Retrofit 2.11.0 / OkHttp 4.12.0 /
+Kotlin 2.1.21 + Compose Material3 + Media3 1.9.4 + OkHttp 4.12.0 /
 Coil 2.6.0 + DataStore 1.1.1，JSON 走 org.json（Moshi 已移除）；AGP 8.11.1 / Gradle 8.13 / JDK 21 实测可编；
 compileSdk 36 / minSdk 26 / targetSdk 35。测试：JUnit 4.13.2 + Robolectric 4.14.1。
 
@@ -37,6 +37,7 @@ keystore：本机保存的发布密钥库（alias `vibemusic`，RSA 2048，密�
 
 - `VibeApi.kt`：后端契约（search/stream/lyric/login/me/playlists），信封 `code==200` 才算成功；
   OkHttp 拦截器只在 token 非空时带 `Bearer` 头，访客链路零影响；401 统一转"密码错/登录过期"。
+  接口统一走 OkHttp（`HttpAwait.awaitBody` 可取消请求，已移除 Retrofit），公共接口「取数+JSON 解析」包在 `offMain` 后台线程执行。
   覆盖 5 平台：网易/QQ/咪咕/酷狗/B站（B站单曲过滤，只进单曲）。
 - `PlaybackService.kt`：唯一 ExoPlayer 属主，继承 `MediaLibraryService` 走系统级恢复通道
   （进程被杀只走官方 `onPlaybackResumption`）；坏歌自动跳下一首（连错 3 次熔断停手）；
@@ -45,7 +46,7 @@ keystore：本机保存的发布密钥库（alias `vibemusic`，RSA 2048，密�
   供 Activity 重建时 round-trip。
 - `AuthStore.kt` / `PlaybackStateStore.kt`：DataStore `"auth"`（token 三件套，密码永不存）
   与 `"playback"`（上次队列快照）分离；读写永不抛异常（三处都带 corruptionHandler）。
-- `MainActivity.kt`：单 Activity，四屏（首页/我的/播放器/歌词，QQ 风格深色）+ 登录页，全经 MediaController
+- `MainActivity.kt`：单 Activity，4 个底部 tab（首页/搜索/助手/我的）+ 二级页/播放器浮层（枚举见 `Screen.kt`），全经 MediaController
   驱动同一 player；报错一律 Snackbar 带歌名和原因，禁静默失败；切后台重建时从
   controller 时间线或快照恢复队列（不自动播）。
 - 搜索 UX：联想词点选即收起键盘；点歌只把该单曲塞进当前队列即播，不整单替换。
@@ -61,10 +62,11 @@ keystore：本机保存的发布密钥库（alias `vibemusic`，RSA 2048，密�
 - 屏幕方向默认锁竖屏，设置页可切"跟随系统"。
 - 歌单六态分支收口，重进不再闪空。
 - 搜索历史云同步（与本地 DataStore 合并去重）。
-- Bugly 4.1.9 崩溃上报 + `PlayDiag` 操作面包屑，排障先看面包屑再动手。
+- Bugly 4.1.9 崩溃上报 + `SilentFail` 限流非致命上报；`PlayDiag` 面包屑内存即时读写、后台去抖落盘（不在设置页展示，用 adb 读取）。
 - 焦点补试阶梯 + 用户意愿门 `shouldFireRetryProbe`：未点按绝不自动续播，暂停即取消补试。
 - 卡死自愈交给 Media3 1.9.0 原生 `StuckPlayerException`（想播 + READY 10 秒无进度即抛错）→ 走既有 `onPlayerError` 重试/换源；自建看门狗已于 2026-10-26 删除。
-- 保活引导 `shouldShowKilledHint`：播放键失灵提示直指「我的→设置→后台保活」。
+- 后台保活设置入口（3.2.14）及其残留纯函数、`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` 权限（3.2.17）已清理；熄屏续播靠 `WAKE_LOCK` 与 Media3 官方恢复通道。
+- 外部控制器连播放会话有准入校验（`SessionAccessPolicy`：仅系统 `isTrusted`、本应用与 `SystemUI`，其余拒绝）。
 - 可测性：上述门与纯函数都有单测钉住，行为变更先改测试再改实现。
 
 ## 血泪教训（新需求先读）

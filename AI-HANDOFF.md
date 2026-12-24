@@ -2,7 +2,7 @@
 
 > 给"换模型/换 agent"用的交接书。**只写会过期的东西（现状、在飞、雷区）**；
 > 稳定知识在 `AGENTS.md`（工具链冻结、分层、命令、禁止项），不要在这里重复。
-> 最后核对：2026-12-01。
+> 最后核对：2026-12-25。
 
 ## 0. 30 秒进入状态
 
@@ -14,16 +14,16 @@
 
 ```
 app/src/main/java/com/cyk666/vibemusic/
-├── MainActivity.kt      页面编排与状态宿主（5 个 tab + 8 个二级页）
+├── MainActivity.kt      页面编排与状态宿主（4 个底部 tab + 二级页/浮层，枚举见 Screen.kt）
 ├── PlaybackService.kt   唯一 ExoPlayer 持有者（别在别处 new）
 ├── VibeApi.kt           后端契约（改接口先看这里）
 ├── UiTheme.kt           三套主题 + 语义色 token
 └── *Screen.kt / *Store.kt / *Ui.kt
 ```
 
-## 2. 现状（2026-12-01）
+## 2. 现状（2026-12-25）
 
-- 版本：**3.2.16-ai（versionCode 152）**，已发布；更准确的版本以 `git tag --sort=-creatordate | head -1` 为准；
+- 版本：**3.2.17-ai（versionCode 153）**，已发布；更准确的版本以 `git tag --sort=-creatordate | head -1` 为准；
 - 测试：**1298 用例 0 失败**，`./gradlew testDebugUnitTest --offline` 实测 **约 1 分 46 秒**（maxParallelForks=4 并行分片，已开构建缓存与 configuration-cache）；
 - 主题：**三套深色主题**（曜石暖金 / 纯黑冷银 / 暖灰铜橙），颜色走语义 token，`scripts/check-colors.sh` 在 CI 拦截裸色值；
 - 更新器：`UpdateCheck.kt` 直接请求 **GitHub 公开 release API** 与 Gitee 镜像 → **本仓必须保持公开**，转私有会让应用内更新全挂。
@@ -44,7 +44,7 @@ app/src/main/java/com/cyk666/vibemusic/
 | 播放中被语音助手抢焦点：允许**短阶梯**补试（3/6/12/24s） | 千问等用永久焦点做 TTS，Media3 不回发 GAIN，此前策略 `playedBefore → -1` 导致"按两下才响" |
 | 通知栏按钮排布：**♡ / 上一首 / 播放 / 下一首 / 词** | 覆写 `getMediaButtons` 重排；收藏点击失败/未登录加 Toast + `notif-fav-*` 诊断，避免静默无反馈 |
 | Gitee 镜像 APK 上传超时策略：单次 25 分钟 + 低速检测（180s 低于 2KB/s 才放弃）+ 最多 3 次 + 幂等查资产 | GitHub 美国构建机→Gitee 实测上传仅约 12~17 KB/s，3.9MB APK 需 4~6 分钟；旧 300s/120s 上限必超时，且超时后 Gitee 侧可能已落地，重试前必须先查资产避免重复 |
-| 2026-12-25 审查优化（已合入代码，**未 bump 版本、未发新版**）：版本号仍 3.2.16-ai / 152 | 会话准入安全门 + 网络取消统一 + JSON 解析移出主线程 + 诊断/缓存/CI/清理，全量 1298 单测绿 |
+| 2026-12-25 审查优化（随 **3.2.17-ai / 153** 发布） | 会话准入安全门 + 网络取消统一 + JSON 解析移出主线程 + 诊断/缓存/CI/清理，全量 1298 单测绿 |
 | `PlaybackService` 控制器准入：仅 `isTrusted` / 本包名 / `SystemUI` 放行，其余 `reject()`（`SessionAccessPolicy.kt`） | 服务 `exported=true`，不拦则任意 App 可连会话改收藏；外部不可信拒绝逻辑勿删（车机/第三方语音助手真机表现待验） |
 | `VibeApi` 网络统一走 `HttpAwait.awaitBody`（`suspendCancellableCoroutine`），已去掉 Retrofit 与 `media3.ui` 依赖 | 协程取消即 `call.cancel()`；旧 `suspendCoroutine` 取消刷新不释放 `refreshMutex` 曾卡死续期；勿再引回 Retrofit |
 | 公共数据接口「取数 + JSON 解析」整体包 `offMain`（`Dispatchers.Default`），`PublicApiOffMainWiringTest` 守此纪律 | `awaitBody` 恢复回协程上下文：只把 HTTP 放后台、解析留外面，解析仍会在 Main 跑 |
@@ -70,7 +70,8 @@ app/src/main/java/com/cyk666/vibemusic/
 同时进 PlayDiag 环形缓冲（短码 `startup a100,d900,…`）。打点入口在 `StartupTrace.kt`。
 
 ```bash
-./gradlew testDebugUnitTest --no-daemon   # 约 11 分钟，必须全绿
+./gradlew testDebugUnitTest --no-daemon   # CI 同款验收门，必须全绿（本地复用 daemon + 缓存实测约 1m46s）
+./gradlew lintRelease                     # lint 门禁：wantsRelease 已收窄，无 keystore 密码也能跑
 ./gradlew assembleDebug --no-daemon       # 约 2 分钟
 ./gradlew --stop                          # 小内存机器用完杀 daemon
 git tag vX.Y.Z-ai && git push origin vX.Y.Z-ai   # 触发发版 CI
@@ -82,7 +83,7 @@ git tag vX.Y.Z-ai && git push origin vX.Y.Z-ai   # 触发发版 CI
 
 - **单文件属主**：`PlaybackService.kt`、`MainActivity.kt`、`VibeApi.kt` 同一时刻只让一个 agent 改；
 - `AGENTS.md` 与本文**只由人改**，agent 只读（AGENTS.md 里写了理由）；
-- 提交前缀统一 `feat(app):` / `fix(app):`；
+- 提交前缀沿用仓库惯例（`feat(app)` / `fix(app)` / `perf` / `refactor` / `chore(release)`；tag 更新说明只抓 `feat|fix|perf|refactor`）；
 - 并行时按页面分工（首页/播放/歌单/设置），不要两人同时动 `UiTheme.kt`；
 - 交接时把策略变化写回第 2 节。
 
@@ -90,5 +91,5 @@ git tag vX.Y.Z-ai && git push origin vX.Y.Z-ai   # 触发发版 CI
 
 - [ ] `git log --oneline -10`
 - [ ] 跑一次 `testDebugUnitTest`，确认 1298 例全绿
-- [ ] 真机装 3.1.9，切三套主题看颜色是否跟着变
+- [ ] 真机装当前发布版本，切三套主题看颜色是否跟着变
 - [ ] 读第 2 节，确认不把最近改动改回去
