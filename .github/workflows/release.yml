@@ -59,6 +59,14 @@ jobs:
       - name: Grant gradlew
         run: chmod +x gradlew
 
+      # 4 个 shell 守卫无条件执行（不挂在 testgate 回退条件上）：发版包必须过体量/分层/颜色/尺寸门禁。
+      - name: Shell guards (file-size / layering / colors / dimens)
+        run: |
+          scripts/check-file-size.sh
+          scripts/check-layering.sh
+          scripts/check-colors.sh
+          scripts/check-dimens.sh
+
       # 封面兜底门禁（2026-09-28 立规：四轮补洞教训）：封面渲染一律走
       # coverModelOrDefault + error/fallback，裸调 coverModel() 直接红。
       # 匹配 coverModel( 后面不是 O 的调用（排除 coverModelOrDefault），
@@ -74,18 +82,10 @@ jobs:
           fi
           echo "cover fallback gate ✓"
 
-      # 静态检查门（2026-10-22 新增）：历史 80 errors / 50+ warnings 已快照进
-      # app/lint-baseline.xml，`abortOnError = true` 保持 —— 旧债不阻塞，新增 error 立即红。
-      # 注意：lintRelease 任务名含 "Release"，会命中 app/build.gradle.kts 里
-      # wantsRelease 的 keystore 校验，所以必须像其它步骤一样带 keystore 环境变量。
-      - name: Lint (release gate)
-        run: ./gradlew --no-daemon lintRelease
-        env:
-          VIBEMUSIC_KEYSTORE_PATH: /tmp/release.jks
-          VIBEMUSIC_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-
-      - name: Build release APK
-        run: ./gradlew assembleRelease --no-daemon
+      # 静态检查门（lint-baseline.xml 快照 + abortOnError=true，新增 error 即红）与签名打包合并为
+      # 单次 Gradle 调用：只起一次 daemon、配置阶段只跑一次，省去一轮 --no-daemon 冷启动。
+      - name: Lint + Build release APK
+        run: ./gradlew --no-daemon lintRelease assembleRelease
         env:
           VIBEMUSIC_KEYSTORE_PATH: /tmp/release.jks
           VIBEMUSIC_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -242,10 +242,11 @@ jobs:
           done
           echo "fallback=$fallback" >> "$GITHUB_OUTPUT"
 
-      # 回退路径：上面找不到/等不到 android-smoke 结果时才现场跑（正常发版不走这里）
-      - name: Unit tests (release gate)
+      # 回退路径：上面找不到/等不到 android-smoke 结果时才现场跑（正常发版不走这里）。
+      # 与 smoke 的 Gradle 门禁对齐（单测 + lint）；4 个 shell 守卫已在前面无条件跑过。
+      - name: Unit tests + lint (release fallback gate)
         if: steps.testgate.outputs.fallback == '1'
-        run: ./gradlew testDebugUnitTest --no-daemon
+        run: ./gradlew testDebugUnitTest lintRelease --no-daemon
         env:
           VIBEMUSIC_KEYSTORE_PATH: /tmp/release.jks
           VIBEMUSIC_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}

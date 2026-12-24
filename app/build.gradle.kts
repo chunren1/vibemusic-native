@@ -16,8 +16,14 @@ android {
         versionName = "3.2.16-ai"
     }
 
+    // 只有真正打包/签名 Release 的任务才强制要求 keystore 密码；
+    // lintRelease / testReleaseUnitTest 只检查代码，无密钥环境也必须能跑。
+    val releasePackagingTasks = setOf(
+        "assemblerelease", "bundlerelease", "packagerelease",
+        "signreleasewithapksigner", "validatesigningrelease"
+    )
     val wantsRelease = gradle.startParameter.taskNames.any {
-        it.contains("Release", ignoreCase = true)
+        it.substringAfterLast(':').lowercase() in releasePackagingTasks
     }
     val releaseKeystorePassword = System.getenv("VIBEMUSIC_KEYSTORE_PASSWORD")
         ?: if (wantsRelease) throw GradleException(
