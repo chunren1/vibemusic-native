@@ -96,4 +96,4 @@ suspend fun fetchAlternatives(
     artist: String,
     durationMs: Long?
 ): List<AlternativeCandidate> =
-    parseAlternatives(VibeApi.rawGet(alternativesPath(name, artist, durationMs)))
+    offMain { parseAlternatives(VibeApi.rawGet(alternativesPath(name, artist, durationMs))) }

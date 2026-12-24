@@ -1,9 +1,7 @@
 package com.cyk666.vibemusic
 
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
@@ -586,7 +584,7 @@ object VibeApi {
         page: Int = 1,
         size: Int = 20,
         platform: String? = null
-    ): SearchResult {
+    ): SearchResult = offMain {
         val url = (BASE_URL + "api/songs/search").toHttpUrlOrNull()
             ?.newBuilder()
             ?.addQueryParameter("keyword", keyword)
@@ -596,7 +594,7 @@ object VibeApi {
             ?.build()
             ?: throw RuntimeException("Invalid search URL")
         val body = executeText(okHttp, Request.Builder().url(url).get().build(), useBodyMessage = false)
-        return parseSearch(body)
+        parseSearch(body)
     }
 
     fun parseSearch(json: String): SearchResult {
@@ -633,7 +631,7 @@ object VibeApi {
      * 热门搜索关键词云端同步（GET /api/songs/hotwords，公开接口）。
      * 失败抛错由调用方落回本地 SEARCH_HOTWORDS，此处只做解析。
      */
-    suspend fun hotwords(): List<String> = parseHotwords(rawGet("api/songs/hotwords"))
+    suspend fun hotwords(): List<String> = offMain { parseHotwords(rawGet("api/songs/hotwords")) }
 
     /** Pure 热搜信封解析：data 数组转字符串列表；缺 data 时回空列表（调用方落回本地表）。 */
     fun parseHotwords(json: String): List<String> {
@@ -775,18 +773,17 @@ object VibeApi {
         return parseUser(data)
     }
 
-    suspend fun me(): LoggedInUser? = authed {
-        // parseMe rides INSIDE the authed try (isomorphic with
-        // toggleFavoriteWith/uploadImage): transport 401 AND envelope 401
-        // both route through one silent-renew-then-decide — renew ok retries
-        // once, decisive INVALID_TOKEN rethrows for the caller to clear.
-        // Guest-null still returns null without any retry or clearing.
-        parseMe(rawGetInner("api/auth/me"))
+    suspend fun me(): LoggedInUser? = offMain {
+        authed {
+            // parseMe rides INSIDE the authed try: transport 401 and envelope 401
+            // both route through one silent-renew-then-decide. Guest-null returns null.
+            parseMe(rawGetInner("api/auth/me"))
+        }
     }
 
     // ---- playlists (auth required; parse defensively) ----
 
-    suspend fun myPlaylists(): List<Playlist> {
+    suspend fun myPlaylists(): List<Playlist> = offMain {
         val body = rawGet("api/playlists/list")
         val root = JSONObject(body)
         checkEnvelope(root, "Playlists")
@@ -808,20 +805,17 @@ object VibeApi {
                 )
             )
         }
-        return out
+        out
     }
 
     // ---- lyrics (guest OK; empty list = no lyrics) ----
 
-    suspend fun lyric(sourceId: String): List<LyricLine> {
+    suspend fun lyric(sourceId: String): List<LyricLine> = offMain {
         val body = rawGet("api/songs/lyric?sourceId=$sourceId")
-        // 解析是纯 CPU 计算：切到 Default，调用方 Main（LaunchedEffect）不阻塞。
-        return withContext(Dispatchers.Default) {
-            parseLyricBody(body)
-        }
+        parseLyricBody(body)
     }
 
-    /** Pure lyric 信封解析（lyric() 经 Dispatchers.Default 调用；单测可直调）。 */
+    /** Pure lyric 信封解析（lyric() 经 offMain / Dispatchers.Default 调用；单测可直调）。 */
     fun parseLyricBody(json: String): List<LyricLine> {
         val root = JSONObject(json)
         checkEnvelope(root, "Lyric")
@@ -853,9 +847,9 @@ object VibeApi {
         return out
     }
 
-    suspend fun playlistSongs(playlistId: String): List<Song> {
+    suspend fun playlistSongs(playlistId: String): List<Song> = offMain {
         val body = rawGet("api/playlists/songs?playlistId=$playlistId")
-        return parsePlaylistSongs(body)
+        parsePlaylistSongs(body)
     }
 
     fun parsePlaylistSongs(json: String): List<Song> {
@@ -1030,19 +1024,19 @@ object VibeApi {
         }
     }
 
-    suspend fun createPlaylist(name: String, description: String?): CreateResult {
+    suspend fun createPlaylist(name: String, description: String?): CreateResult = offMain {
         val body = rawPost("api/playlists/create", buildCreateBody(name, description, null))
-        return parseCreateResult(body)
+        parseCreateResult(body)
     }
 
-    suspend fun deletePlaylist(playlistId: String) {
+    suspend fun deletePlaylist(playlistId: String): Unit = offMain {
         val body = rawDelete("api/playlists/delete?playlistId=$playlistId")
         checkEnvelope(JSONObject(body), "Delete playlist")
     }
 
-    suspend fun deletePlaylists(ids: List<String>): Int {
+    suspend fun deletePlaylists(ids: List<String>): Int = offMain {
         val body = rawPost("api/playlists/delete-batch", buildDeleteBatchBody(ids))
-        return parseDeleteBatchCount(body)
+        parseDeleteBatchCount(body)
     }
 
     suspend fun updatePlaylist(
@@ -1050,7 +1044,7 @@ object VibeApi {
         name: String? = null,
         description: String? = null,
         coverUrl: String? = null
-    ) {
+    ): Unit = offMain {
         val body = rawPost(
             "api/playlists/update",
             buildUpdateBody(playlistId, name, description, coverUrl)
@@ -1058,39 +1052,39 @@ object VibeApi {
         checkEnvelope(JSONObject(body), "Update playlist")
     }
 
-    suspend fun reorderPlaylists(idsInOrder: List<String>) {
+    suspend fun reorderPlaylists(idsInOrder: List<String>): Unit = offMain {
         val body = rawPost("api/playlists/reorder", buildReorderBody(idsInOrder))
         checkEnvelope(JSONObject(body), "Reorder playlists")
     }
 
     /** Returns true=added, false=already in playlist (backend dedups silently). */
-    suspend fun addSongToPlaylist(playlistId: String, song: Song): Boolean {
+    suspend fun addSongToPlaylist(playlistId: String, song: Song): Boolean = offMain {
         val body = rawPost("api/playlists/add-song", buildAddSongBody(playlistId, song))
-        return parseAddSongResult(body)
+        parseAddSongResult(body)
     }
 
-    suspend fun removeSongFromPlaylist(playlistId: String, sourceId: String) {
+    suspend fun removeSongFromPlaylist(playlistId: String, sourceId: String): Unit = offMain {
         val enc = java.net.URLEncoder.encode(sourceId, "UTF-8")
         val body = rawDelete("api/playlists/remove-song?playlistId=$playlistId&sourceId=$enc")
         checkEnvelope(JSONObject(body), "Remove song")
     }
 
-    suspend fun importPlaylist(source: String, id: String): ImportResult {
+    suspend fun importPlaylist(source: String, id: String): ImportResult = offMain {
         val body = rawPost("api/playlists/import", buildImportBody(source, id))
-        return parseImportResult(body)
+        parseImportResult(body)
     }
 
     // ---- Phase 9: discover (all GETs are public server-side; authed client
     // sends Bearer when logged in so personalized is auth-aware, guest OK) ----
 
-    suspend fun personalized(refresh: Boolean = false): PersonalizedResult {
+    suspend fun personalized(refresh: Boolean = false): PersonalizedResult = offMain {
         val body = rawGet(buildPersonalizedPath(refresh))
-        return parsePersonalized(body)
+        parsePersonalized(body)
     }
 
-    suspend fun randomSongs(count: Int = 8): List<Song> {
+    suspend fun randomSongs(count: Int = 8): List<Song> = offMain {
         val body = rawGet(buildRandomPath(count))
-        return parseRandomSongs(body)
+        parseRandomSongs(body)
     }
 
     /**
@@ -1099,14 +1093,14 @@ object VibeApi {
      * 响应结构与 personalized 相同（RecommendResult），复用 [parsePersonalized]。
      * 2026-12-04 新增，见 [buildEncounterPath] 的注释。
      */
-    suspend fun encounter(excludeIds: Collection<String> = emptyList()): PersonalizedResult {
+    suspend fun encounter(excludeIds: Collection<String> = emptyList()): PersonalizedResult = offMain {
         val body = rawGet(buildEncounterPath(excludeIds))
-        return parsePersonalized(body)
+        parsePersonalized(body)
     }
 
-    suspend fun recommendPlaylists(): List<RecommendPlaylist> {
+    suspend fun recommendPlaylists(): List<RecommendPlaylist> = offMain {
         val body = rawGet("api/playlists/recommend")
-        return parseRecommendPlaylists(body)
+        parseRecommendPlaylists(body)
     }
 
     /**
@@ -1124,9 +1118,9 @@ object VibeApi {
      * [parsePlaylistSong] mapping covers them (id→sourceId fallback,
      * platform defaults to "netease").
      */
-    suspend fun recommendDetailSongs(source: String, id: String): List<Song> {
+    suspend fun recommendDetailSongs(source: String, id: String): List<Song> = offMain {
         val body = rawGet(buildRecommendDetailPath(source, id))
-        return parseRecommendDetailSongs(body)
+        parseRecommendDetailSongs(body)
     }
 
     /** Pure: parse GET /api/playlists/detail data.songs[] → Song (absent → empty). */
@@ -1172,7 +1166,8 @@ object VibeApi {
      * 失败一律回落 false，绝不抛给 UI：进注册页时拉一次，拉不到就当作不需要邀请码
      * （服务端未启用时本来就是这个值；真启用而这次失败，服务端会拒绝并给出提示）。
      */
-    suspend fun fetchRegisterConfig(): Boolean = RegisterRules.fetchConfig { rawGetInner("api/auth/register-config") }
+    suspend fun fetchRegisterConfig(): Boolean =
+        offMain { RegisterRules.fetchConfig { rawGetInner("api/auth/register-config") } }
 
     /** Pure builder: POST /api/auth/change-password body. */
     fun buildChangePasswordBody(oldPassword: String, newPassword: String): String =
@@ -1365,7 +1360,7 @@ object VibeApi {
         }
     }
 
-    suspend fun changePassword(oldPassword: String, newPassword: String) {
+    suspend fun changePassword(oldPassword: String, newPassword: String): Unit = offMain {
         val body = rawPost("api/auth/change-password", buildChangePasswordBody(oldPassword, newPassword))
         checkEnvelope(JSONObject(body), "Change password")
     }
@@ -1374,12 +1369,12 @@ object VibeApi {
         nickname: String? = null,
         gender: String? = null,
         birthday: String? = null
-    ): LoggedInUser {
+    ): LoggedInUser = offMain {
         val body = rawPut("api/auth/profile", buildProfileBody(nickname, gender, birthday))
         val root = JSONObject(body)
         checkEnvelope(root, "Update profile")
         val data = root.optJSONObject("data") ?: throw RuntimeException("Update profile: missing data")
-        return parseUser(data)
+        parseUser(data)
     }
 
     private suspend fun uploadImage(
@@ -1456,8 +1451,9 @@ object VibeApi {
     }
 
     /** Returns the NEW fav state (server source of truth). Sends X-Request-Id. */
-    suspend fun toggleFavorite(song: Song, requestId: String): Boolean =
+    suspend fun toggleFavorite(song: Song, requestId: String): Boolean = offMain {
         toggleFavoriteWith(song, requestId, BASE_URL, okHttp, ::trySilentRefresh)
+    }
 
     /**
      * toggle 可注入变体（baseUrl/client/refresh 均可换 stub，零新依赖）。
@@ -1490,37 +1486,36 @@ object VibeApi {
         return parseToggleResult(body)
     }
 
-    suspend fun favIds(): Set<String> {
+    suspend fun favIds(): Set<String> = offMain {
         val body = rawGet("api/favorites/ids")
-        return parseFavIds(body)
+        parseFavIds(body)
     }
 
-    suspend fun favList(count: Int = 50): List<Song> {
+    suspend fun favList(count: Int = 50): List<Song> = offMain {
         val body = rawGet("api/favorites/list?count=$count")
-        return parseFavList(body)
+        parseFavList(body)
     }
 
-    suspend fun removeFavBatch(sourceIds: List<String>): Int {
-        if (sourceIds.isEmpty()) return 0
+    suspend fun removeFavBatch(sourceIds: List<String>): Int = offMain {
+        if (sourceIds.isEmpty()) return@offMain 0
         val body = rawPost("api/favorites/remove-batch", buildFavRemoveBatchBody(sourceIds))
         val root = JSONObject(body)
         checkEnvelope(root, "Remove favorites")
-        // 原来是 `else -> 0`：后端把 data 改成 {count:3} 时界面会弹"已移除 0 首"
-        // 而服务端其实删了。数字或 {count:数字} 之外一律抛。
-        return parseRemovedCount(root, "Remove favorites")
+        // data 形状不符抛协议错，不静默当 0
+        parseRemovedCount(root, "Remove favorites")
     }
 
-    suspend fun history(count: Int = 20): List<HistoryItem> {
+    suspend fun history(count: Int = 20): List<HistoryItem> = offMain {
         val body = rawGet("api/songs/history?count=$count")
-        return parseHistoryList(body)
+        parseHistoryList(body)
     }
 
-    suspend fun removeHistory(sourceIds: List<String>): Int {
-        if (sourceIds.isEmpty()) return 0
+    suspend fun removeHistory(sourceIds: List<String>): Int = offMain {
+        if (sourceIds.isEmpty()) return@offMain 0
         val body = rawPost("api/songs/history/remove", buildHistoryRemoveBody(sourceIds))
         val root = JSONObject(body)
         checkEnvelope(root, "Remove history")
-        return parseRemovedCount(root, "Remove history")
+        parseRemovedCount(root, "Remove history")
     }
 
     // ---- search-history cloud sync (auth required) ----
@@ -1559,12 +1554,12 @@ object VibeApi {
         return out
     }
 
-    suspend fun pullSearchHistory(): List<String> {
+    suspend fun pullSearchHistory(): List<String> = offMain {
         val body = rawGet(SEARCH_HISTORY_LIST_PATH)
-        return parseSearchHistoryList(body)
+        parseSearchHistoryList(body)
     }
 
-    suspend fun pushSearchHistory(history: List<String>) {
+    suspend fun pushSearchHistory(history: List<String>): Unit = offMain {
         val body = rawPost(SEARCH_HISTORY_UPSERT_PATH, buildSearchHistoryBody(history))
         checkEnvelope(JSONObject(body), "Search history upload")
     }
@@ -1575,7 +1570,7 @@ object VibeApi {
      * 不能用「push 一个空列表」代替：后端 push 是 upsert + 裁剪，空数组不会删任何行。
      * 云副本不删的话，下次 `pullAndMerge` 会把清掉的关键词原样拉回本地。
      */
-    suspend fun clearSearchHistory() {
+    suspend fun clearSearchHistory(): Unit = offMain {
         val body = rawDelete(SEARCH_HISTORY_LIST_PATH)
         checkEnvelope(JSONObject(body), "Clear search history")
     }

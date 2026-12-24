@@ -79,6 +79,20 @@ object HotspotStore {
     }
 }
 
+/**
+ * 冷启动种子读取 + 后台解码：JSON 解码放到 Default，回到调用方调度器（Main）后再返回。
+ * 只要缓存文件命中就返回 Pair（即使解码失败第二项为 null），保留调用方「缓存已落地」标记语义。
+ */
+suspend fun <T> readHotspotDecoded(
+    context: android.content.Context,
+    key: String,
+    decode: (String) -> T?
+): Pair<Long, T?>? {
+    val cached = HotspotStore.read(context, key) ?: return null
+    val decoded = offMain { decode(cached.second) }
+    return cached.first to decoded
+}
+
 // ---- pure payload codecs (decode null = cache miss) ----
 
 fun encodeRecommendPlaylists(list: List<RecommendPlaylist>): String {

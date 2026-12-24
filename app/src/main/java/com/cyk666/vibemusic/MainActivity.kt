@@ -3083,9 +3083,9 @@ class MainActivity : ComponentActivity() {
             // disk so the SWR checks below see a cache hit instead of forcing a
             // blocking reload. Disk ts becomes lastLoaded — the existing TTL
             // logic stays the single freshness authority.
-            suspend fun seedHotspot(key: String, apply: (Long, String) -> Unit) {
-                val cached = HotspotStore.read(context, key) ?: return
-                apply(cached.first, cached.second)
+            suspend fun <T> seedHotspot(key: String, decode: (String) -> T?, apply: (Long, T?) -> Unit) {
+                val (ts, value) = readHotspotDecoded(context, key, decode) ?: return
+                apply(ts, value)
             }
 
             // Auto-load playlists when entering Mine while logged in.
@@ -3097,8 +3097,8 @@ class MainActivity : ComponentActivity() {
                     if (playlists.isEmpty()) {
                         val uid = currentUser?.userId
                         if (!uid.isNullOrBlank()) {
-                            seedHotspot("playlists") { ts, p ->
-                                decodePlaylists(p, uid)?.takeIf { it.isNotEmpty() }?.let {
+                            seedHotspot("playlists", { decodePlaylists(it, uid) }) { ts, list ->
+                                list?.takeIf { it.isNotEmpty() }?.let {
                                     playlists = it
                                     playlistsLastLoaded = ts
                                 }
@@ -3184,8 +3184,8 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(screen) {
                 if (screen is Screen.Discover && !discoverRefreshing) {
                     if (dailySongs.isEmpty()) {
-                        seedHotspot("daily") { ts, p ->
-                            decodeDaily(p)?.let { (reason, songs) ->
+                        seedHotspot("daily", { decodeDaily(it) }) { ts, decoded ->
+                            decoded?.let { (reason, songs) ->
                                 if (songs.isNotEmpty()) {
                                     dailySongs = songs
                                     if (dailyReason.isBlank()) dailyReason = reason
@@ -3199,8 +3199,8 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     if (guessSongs.isEmpty()) {
-                        seedHotspot("guess") { ts, p ->
-                            songsFromJson(p)?.takeIf { it.isNotEmpty() }?.let {
+                        seedHotspot("guess", { songsFromJson(it) }) { ts, list ->
+                            list?.takeIf { it.isNotEmpty() }?.let {
                                 guessSongs = it
                                 guessLastLoaded = ts
                             }
@@ -3208,8 +3208,8 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     if (hotPlaylists.isEmpty()) {
-                        seedHotspot("hot") { ts, p ->
-                            decodeRecommendPlaylists(p)?.takeIf { it.isNotEmpty() }?.let {
+                        seedHotspot("hot", { decodeRecommendPlaylists(it) }) { ts, list ->
+                            list?.takeIf { it.isNotEmpty() }?.let {
                                 hotPlaylists = it
                                 hotLastLoaded = ts
                             }

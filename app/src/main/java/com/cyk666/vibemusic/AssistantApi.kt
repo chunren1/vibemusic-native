@@ -146,9 +146,11 @@ suspend fun VibeApi.assistantChat(
     message: String,
     deviceId: String,
     context: String = ""
-): AssistantReply = parseAssistantReply(
-    rawPost(buildAssistantChatPath(deviceId), buildAssistantChatBody(message, context))
-)
+): AssistantReply = offMain {
+    parseAssistantReply(
+        rawPost(buildAssistantChatPath(deviceId), buildAssistantChatBody(message, context))
+    )
+}
 
 /** 服务端历史里的一条消息（`GET /history` 的 data[] 元素：role + content）。 */
 data class AssistantHistoryMessage(val role: ChatRole, val text: String)
@@ -183,9 +185,9 @@ fun parseAssistantHistory(json: String): List<AssistantHistoryMessage> {
 
 /** 拉服务端对话历史（与清除共用同一条路径与设备隔离规则）。 */
 suspend fun VibeApi.assistantHistory(deviceId: String): List<AssistantHistoryMessage> =
-    parseAssistantHistory(rawGet(buildAssistantHistoryPath(deviceId)))
+    offMain { parseAssistantHistory(rawGet(buildAssistantHistoryPath(deviceId))) }
 
 /** 清服务端对话记忆（App 侧"清空"必须同时清后端，否则下一轮又会被灌回上下文）。 */
-suspend fun VibeApi.clearAssistantHistory(deviceId: String) {
+suspend fun VibeApi.clearAssistantHistory(deviceId: String): Unit = offMain {
     rawDelete(buildAssistantHistoryPath(deviceId))
 }

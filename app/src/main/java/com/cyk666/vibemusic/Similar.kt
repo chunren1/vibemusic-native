@@ -25,7 +25,7 @@ fun buildSimilarPath(
 }
 
 /** 拉取相似歌曲；网络/解析失败直接抛给调用方（由宿主界面展示错误）。 */
-suspend fun fetchSimilar(song: Song, limit: Int = 12): List<Song> {
+suspend fun fetchSimilar(song: Song, limit: Int = 12): List<Song> = offMain {
     val body = VibeApi.rawGet(buildSimilarPath(song.name, song.artist, song.sourceId, limit))
-    return parsePersonalized(body).songs
+    parsePersonalized(body).songs
 }
