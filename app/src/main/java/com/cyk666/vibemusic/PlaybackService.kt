@@ -989,31 +989,11 @@ class PlaybackService : MediaLibraryService() {
                 session: MediaSession,
                 controller: MediaSession.ControllerInfo
             ): MediaSession.ConnectionResult {
-                if (!canConnectSessionController(
-                        controller.packageName,
-                        packageName,
-                        controller.isTrusted
-                    )
-                ) {
-                    PlayDiag.observe(this@PlaybackService, "ctrl-rej:${controllerLabel(controller)}")
-                    return MediaSession.ConnectionResult.reject()
-                }
-                PlayDiag.observe(this@PlaybackService, "ctrl:${controllerLabel(controller)}")
-                val base = super.onConnect(session, controller)
-                // 通知栏自定义按钮（♡ / 词）对应的命令必须对该控制器可用，
-                // 否则 CommandButton 会被视为不可执行而在通知里被过滤掉。
-                return try {
-                    val cmds = base.availableSessionCommands.buildUpon()
-                        .add(SessionCommand(CMD_NOTIF_FAV, android.os.Bundle.EMPTY))
-                        .add(SessionCommand(CMD_NOTIF_LYRICS, android.os.Bundle.EMPTY))
-                        .build()
-                    MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-                        .setAvailableSessionCommands(cmds)
-                        .setAvailablePlayerCommands(base.availablePlayerCommands)
-                        .build()
-                } catch (_: Exception) {
-                    base
-                }
+                val label = controllerLabel(controller)
+                val allowed = canConnectSessionController(controller.packageName, packageName, controller.isTrusted)
+                PlayDiag.observe(this@PlaybackService, (if (allowed) "ctrl:" else "ctrl-rej:") + label)
+                if (!allowed) return MediaSession.ConnectionResult.reject()
+                return notifSessionConnectionResult(session, super.onConnect(session, controller))
             }
 
             override fun onCustomCommand(

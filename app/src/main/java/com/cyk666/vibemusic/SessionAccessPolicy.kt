@@ -16,3 +16,23 @@ fun canConnectSessionController(
     if (controllerPackage.isNullOrBlank()) return false
     return controllerPackage == appPackage || controllerPackage == "com.android.systemui"
 }
+
+/**
+ * 通知栏自定义按钮（♡ / 词）对应的命令必须对该控制器可用，
+ * 否则 CommandButton 会被视为不可执行而在通知里被过滤掉。
+ */
+internal fun notifSessionConnectionResult(
+    session: androidx.media3.session.MediaSession,
+    base: androidx.media3.session.MediaSession.ConnectionResult
+): androidx.media3.session.MediaSession.ConnectionResult = try {
+    val cmds = base.availableSessionCommands.buildUpon()
+        .add(androidx.media3.session.SessionCommand(CMD_NOTIF_FAV, android.os.Bundle.EMPTY))
+        .add(androidx.media3.session.SessionCommand(CMD_NOTIF_LYRICS, android.os.Bundle.EMPTY))
+        .build()
+    androidx.media3.session.MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+        .setAvailableSessionCommands(cmds)
+        .setAvailablePlayerCommands(base.availablePlayerCommands)
+        .build()
+} catch (_: Exception) {
+    base
+}
