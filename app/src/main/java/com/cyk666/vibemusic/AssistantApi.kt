@@ -1,6 +1,7 @@
 package com.cyk666.vibemusic
 
 import android.content.Context
+import androidx.core.content.edit
 import org.json.JSONObject
 import java.net.URLEncoder
 import java.util.UUID
@@ -67,7 +68,7 @@ object AssistantDevice {
         val saved = prefs.getString(KEY, null)
         if (!saved.isNullOrBlank()) return saved
         val id = "a" + UUID.randomUUID().toString().replace("-", "").take(23)
-        prefs.edit().putString(KEY, id).apply()
+        prefs.edit { putString(KEY, id) }
         return id
     }
 }

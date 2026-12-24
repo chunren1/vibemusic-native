@@ -14,8 +14,7 @@ import org.robolectric.RuntimeEnvironment
  * 诊断环形缓冲（2026-10-19 观察层）纯逻辑 + 存储语义回归。
  *
  * 关键约束（改动前必读）：
- * - [PlayDiag.mark] 的主槽语义（last_code/last_ts）**不许变**——设置页首行与保活白名单
- *   提示（shouldShowKilledHint 看 startsWith("cold")）都在读它。
+ * - [PlayDiag.mark] 的主槽语义（last_code/last_ts）**不许变**——崩溃回调与 adb 排障都在读它。
  * - [PlayDiag.observe] 是旁路观察：只进环形缓冲，**不动主槽**。冷启动时 svc-start 紧跟
  *   cold 发生，若覆盖主槽，"进程曾被杀"的证据会被立刻顶掉。
  * - 缓冲必须有界（[PlayDiag.RING_MAX]），不许无限增长。

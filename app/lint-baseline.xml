@@ -2,14 +2,14 @@
 <issues format="6" by="lint 8.11.1" type="baseline" client="gradle" dependencies="false" name="AGP (8.11.1)" variant="all" version="8.11.1">
 
     <issue
-        id="NewApi"
-        message="Call requires API level 31 (current min is 26): `android.graphics.RenderEffect#createBlurEffect`"
-        errorLine1="                renderEffect = android.graphics.RenderEffect.createBlurEffect("
-        errorLine2="                                                             ~~~~~~~~~~~~~~~~">
+        id="OldTargetApi"
+        message="Not targeting the latest versions of Android; compatibility modes apply. Consider testing and updating this version. Consult the `android.os.Build.VERSION_CODES` javadoc for details."
+        errorLine1="        targetSdk = 35"
+        errorLine2="        ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/cyk666/vibemusic/PlayerFx.kt"
-            line="209"
-            column="62"/>
+            file="build.gradle.kts"
+            line="14"
+            column="9"/>
     </issue>
 
     <issue
@@ -19,411 +19,8 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/AndroidManifest.xml"
-            line="32"
+            line="29"
             column="13"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="    private var instance: SimpleCache? = null"
-        errorLine2="                          ~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="63"
-            column="27"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="    fun get(context: Context): SimpleCache {"
-        errorLine2="                               ~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="66"
-            column="32"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="        val existing = instance"
-        errorLine2="            ~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="67"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="        val created = SimpleCache("
-        errorLine2="            ~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="70"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="        val created = SimpleCache("
-        errorLine2="                      ~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="70"
-            column="23"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="            LeastRecentlyUsedCacheEvictor(MAX_BYTES),"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="72"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="            ExoDatabaseProvider(app)"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="73"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="        override fun createDataSource(): DataSource {"
-        errorLine2="                     ~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="99"
-            column="22"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="            val cache = get(appContext)"
-        errorLine2="                ~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="100"
-            column="17"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="            return CacheDataSource.Factory()"
-        errorLine2="                                   ~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="101"
-            column="36"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="                .setCache(cache)"
-        errorLine2="                 ~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="102"
-            column="18"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="                .setUpstreamDataSourceFactory(upstream)"
-        errorLine2="                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="103"
-            column="18"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="                .setCacheWriteDataSinkFactory("
-        errorLine2="                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="104"
-            column="18"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="                    CacheDataSink.Factory()"
-        errorLine2="                                  ~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="105"
-            column="35"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="                        .setCache(cache)"
-        errorLine2="                         ~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="106"
-            column="26"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)"
-        errorLine2="                 ~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="108"
-            column="18"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)"
-        errorLine2="                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="108"
-            column="43"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="                .createDataSource()"
-        errorLine2="                 ~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="109"
-            column="18"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="        .setCustomCacheKey(cacheKey(this))"
-        errorLine2="         ~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="122"
-            column="10"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="            get(context).getCachedBytes(url, 0L, Long.MAX_VALUE).coerceAtLeast(0L)"
-        errorLine2="                         ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="129"
-            column="26"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="            if (get(app).getCachedBytes(url, 0L, maxBytes).coerceAtLeast(0L) >= maxBytes) return 0L"
-        errorLine2="                         ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="151"
-            column="26"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="            val source = cachedDataSourceFactory(app, upstream).createDataSource()"
-        errorLine2="                                                                ~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="152"
-            column="65"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="            val spec = DataSpec(url.toUri())"
-        errorLine2="                ~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="153"
-            column="17"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="            val spec = DataSpec(url.toUri())"
-        errorLine2="                       ~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="153"
-            column="24"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="                if (source.open(spec) &lt; 0) return 0L"
-        errorLine2="                           ~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="157"
-            column="28"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="                        source.read(buf, 0, buf.size)"
-        errorLine2="                               ~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="160"
-            column="32"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="                    source.close()"
-        errorLine2="                           ~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="171"
-            column="28"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="            get(context).removeResource(url)"
-        errorLine2="                         ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="202"
-            column="26"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="                get(context).getCachedSpans(url).map {"
-        errorLine2="                             ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="225"
-            column="30"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="                    CacheSpanRange(it.position, it.length, it.isHoleSpan())"
-        errorLine2="                                      ~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="226"
-            column="39"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="                    CacheSpanRange(it.position, it.length, it.isHoleSpan())"
-        errorLine2="                                                   ~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="226"
-            column="52"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="                    CacheSpanRange(it.position, it.length, it.isHoleSpan())"
-        errorLine2="                                                              ~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="226"
-            column="63"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="            get(context).cacheSpace.coerceAtLeast(0L)"
-        errorLine2="                         ~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="237"
-            column="26"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="        val live = instance"
-        errorLine2="            ~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="254"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="            for (key in live.keys.toList()) {"
-        errorLine2="                             ~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="264"
-            column="30"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="                    live.removeResource(key)"
-        errorLine2="                         ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/MediaCache.kt"
-            line="266"
-            column="26"/>
     </issue>
 
     <issue
@@ -433,7 +30,7 @@
         errorLine2="                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/cyk666/vibemusic/PlaybackService.kt"
-            line="64"
+            line="67"
             column="38"/>
     </issue>
 
@@ -444,7 +41,7 @@
         errorLine2="    ^">
         <location
             file="src/main/java/com/cyk666/vibemusic/PlaybackService.kt"
-            line="65"
+            line="68"
             column="5"/>
     </issue>
 
@@ -455,7 +52,7 @@
         errorLine2="             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/cyk666/vibemusic/PlaybackService.kt"
-            line="65"
+            line="68"
             column="14"/>
     </issue>
 
@@ -466,7 +63,7 @@
         errorLine2="             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/cyk666/vibemusic/PlaybackService.kt"
-            line="65"
+            line="68"
             column="14"/>
     </issue>
 
@@ -477,7 +74,7 @@
         errorLine2="                     ~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/cyk666/vibemusic/PlaybackService.kt"
-            line="66"
+            line="69"
             column="22"/>
     </issue>
 
@@ -488,7 +85,7 @@
         errorLine2="                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/cyk666/vibemusic/PlaybackService.kt"
-            line="66"
+            line="69"
             column="56"/>
     </issue>
 
@@ -499,7 +96,7 @@
         errorLine2="                           ~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/cyk666/vibemusic/PlaybackService.kt"
-            line="110"
+            line="113"
             column="28"/>
     </issue>
 
@@ -510,7 +107,7 @@
         errorLine2="                                                                   ~~~~~~~">
         <location
             file="src/main/java/com/cyk666/vibemusic/PlaybackService.kt"
-            line="110"
+            line="113"
             column="68"/>
     </issue>
 
@@ -521,7 +118,7 @@
         errorLine2="     ~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/cyk666/vibemusic/PlaybackService.kt"
-            line="111"
+            line="114"
             column="6"/>
     </issue>
 
@@ -532,217 +129,19 @@
         errorLine2="     ~~~~~">
         <location
             file="src/main/java/com/cyk666/vibemusic/PlaybackService.kt"
-            line="117"
+            line="120"
             column="6"/>
     </issue>
 
     <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="    private val localDelegate: DataSource = localFactory.createDataSource()"
-        errorLine2="                                                         ~~~~~~~~~~~~~~~~">
+        id="DiscouragedApi"
+        message="Fixed screen orientations will be ignored in most cases, starting from Android 16. Android is moving toward a model where apps are expected to adapt to various orientations, display sizes, and aspect ratios."
+        errorLine1="            android:screenOrientation=&quot;portrait&quot;"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/cyk666/vibemusic/SchemeDataSource.kt"
-            line="60"
-            column="58"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="    private val cacheDelegate: DataSource = cacheFactory.createDataSource()"
-        errorLine2="                                                         ~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/SchemeDataSource.kt"
-            line="61"
-            column="58"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="    override fun addTransferListener(transferListener: TransferListener) {"
-        errorLine2="                 ~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/SchemeDataSource.kt"
-            line="66"
-            column="18"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="    override fun addTransferListener(transferListener: TransferListener) {"
-        errorLine2="                                                       ~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/SchemeDataSource.kt"
-            line="66"
-            column="56"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="        localDelegate.addTransferListener(transferListener)"
-        errorLine2="                      ~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/SchemeDataSource.kt"
-            line="67"
-            column="23"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="        cacheDelegate.addTransferListener(transferListener)"
-        errorLine2="                      ~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/SchemeDataSource.kt"
-            line="68"
-            column="23"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="    override fun open(dataSpec: DataSpec): Long {"
-        errorLine2="                 ~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/SchemeDataSource.kt"
-            line="71"
-            column="18"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="    override fun open(dataSpec: DataSpec): Long {"
-        errorLine2="                                ~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/SchemeDataSource.kt"
-            line="71"
-            column="33"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="            if (routeScheme(dataSpec.uri.scheme) == Route.LOCAL) localDelegate"
-        errorLine2="                                     ~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/SchemeDataSource.kt"
-            line="73"
-            column="38"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="        return target.open(dataSpec)"
-        errorLine2="                      ~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/SchemeDataSource.kt"
-            line="76"
-            column="23"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="    override fun read(buffer: ByteArray, offset: Int, length: Int): Int ="
-        errorLine2="                 ~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/SchemeDataSource.kt"
-            line="79"
-            column="18"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="            .read(buffer, offset, length)"
-        errorLine2="             ~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/SchemeDataSource.kt"
-            line="81"
-            column="14"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="    override fun getUri(): Uri? = active?.uri"
-        errorLine2="                 ~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/SchemeDataSource.kt"
-            line="83"
-            column="18"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="    override fun getUri(): Uri? = active?.uri"
-        errorLine2="                                          ~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/SchemeDataSource.kt"
-            line="83"
-            column="43"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="    override fun getResponseHeaders(): Map&lt;String, List&lt;String>> ="
-        errorLine2="                 ~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/SchemeDataSource.kt"
-            line="85"
-            column="18"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="        active?.responseHeaders ?: emptyMap()"
-        errorLine2="                ~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/SchemeDataSource.kt"
-            line="86"
-            column="17"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="    override fun close() {"
-        errorLine2="                 ~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/SchemeDataSource.kt"
-            line="88"
-            column="18"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="            active?.close()"
-        errorLine2="                    ~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/SchemeDataSource.kt"
-            line="90"
-            column="21"/>
-    </issue>
-
-    <issue
-        id="UnsafeOptInUsageError"
-        message="This declaration is opt-in and its usage should be marked with `@androidx.media3.common.util.UnstableApi` or `@OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)`"
-        errorLine1="        override fun createDataSource(): DataSource ="
-        errorLine2="                     ~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/cyk666/vibemusic/SchemeDataSource.kt"
-            line="101"
-            column="22"/>
+            file="src/main/AndroidManifest.xml"
+            line="29"
+            column="13"/>
     </issue>
 
     <issue
@@ -752,7 +151,7 @@
         errorLine2="         ~~~~~~~">
         <location
             file="src/main/AndroidManifest.xml"
-            line="83"
+            line="80"
             column="10"/>
     </issue>
 
@@ -770,7 +169,7 @@
         errorLine2="                                    ~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/cyk666/vibemusic/PlayerScreen.kt"
-            line="394"
+            line="405"
             column="37"/>
     </issue>
 

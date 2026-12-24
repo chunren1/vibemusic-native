@@ -469,9 +469,9 @@ fun KaraokeLine(
     positionMs: Long,
     lineEndMs: Long,
     isActive: Boolean,
+    modifier: Modifier = Modifier,
     /** 与当前行的行数差（绝对值）；0 = 当前行。用于距离衰减透明度。 */
-    distance: Int = 0,
-    modifier: Modifier = Modifier
+    distance: Int = 0
 ) {
     val lineStartMs = (line.timeSec * 1000).toLong()
     val words = remember(line, lineEndMs) {

@@ -6,9 +6,6 @@
 -keepattributes Signature, InnerClasses, EnclosingMethod
 -keepattributes *Annotation*
 
-# Manifest-declared entry points (auto-kept by AGP, pinned explicitly so no
-# future manifest refactor can silently expose them to shrinking): playback
-# service (MediaSession + notification controls) and launcher activity
-# (notification tap target, FileProvider install intent for the updater).
--keep class com.cyk666.vibemusic.PlaybackService { *; }
--keep class com.cyk666.vibemusic.MainActivity { *; }
+# Manifest entry points (MainActivity / PlaybackService / MediaButtonReceiver) are
+# kept automatically by AGP's manifest-derived keep rules; library consumer rules
+# cover Media3/OkHttp/Coil. No blanket `{ *; }` class keeps needed here.

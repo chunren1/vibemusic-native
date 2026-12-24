@@ -58,8 +58,8 @@ fun SelectionToolbar(
     onCancel: () -> Unit,
     onToggleAll: () -> Unit,
     onAction: () -> Unit,
-    actionEnabled: Boolean = count > 0,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    actionEnabled: Boolean = count > 0
 ) {
     Row(
         modifier = modifier.fillMaxWidth().heightIn(min = MIN_TOUCH_DP.dp),

@@ -2,6 +2,7 @@ package com.cyk666.vibemusic
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -14,7 +15,7 @@ import java.util.concurrent.TimeUnit
  *
  * 用途：定位"被清后台后通知播放键没反应"这类只能真机复现的问题——在每个关键节点
  * 覆盖写入一条「事件码 + 时间戳」。设置页不向用户展示诊断，排障时经 adb 读取落盘数据；
- * `shouldShowKilledHint` 与崩溃回调直接读内存镜像。复现一次后就能判断卡在哪环：
+ * 崩溃回调直接读内存镜像。复现一次后就能判断卡在哪环：
  *
  * - 完全没有新记录 → 按键事件根本没到 App（系统/厂商层，通知是僵尸卡片）
  * - cold → 进程曾被系统清理（服务冷启动）
@@ -67,9 +68,9 @@ object PlayDiag {
      * 纯观察型记录：**只进环形缓冲，不动 last_code/last_ts**。
      *
      * 用于"服务被拉起/控制器连上来"这类信息型事件：它们在冷启动时**紧跟** [mark]("cold")
-     * 发生，若覆盖主槽会立刻把"进程曾被杀"的证据顶掉（保活白名单提示 `shouldShowKilledHint`
-     * 与设置页首行都在读主槽）——那本身就是一次行为变更。观察点只上环形缓冲，设置页
-     * "最近 5 条"里照常看得到，且带序号+时间可排先后。
+     * 发生，若覆盖主槽会立刻把"进程曾被杀"的证据顶掉（主槽 `last_code`/`last_ts`
+     * 必须保留冷启动语义，供崩溃回调与 adb 排障读取）——那本身就是一次行为变更。
+     * 观察点只上环形缓冲，带序号+时间可排先后。
      */
     fun observe(context: Context, code: String) = record(context, code, primary = false)
 
@@ -217,7 +218,7 @@ object PlayDiag {
             dirty = false
         }
         try {
-            app?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()?.clear()?.commit()
+            app?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit(commit = true) { clear() }
         } catch (_: Exception) {
         }
     }

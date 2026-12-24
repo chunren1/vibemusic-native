@@ -18,11 +18,8 @@ fun shouldReconnectController(controllerNull: Boolean, probeFailed: Boolean): Bo
     controllerNull || probeFailed
 
 /**
- * Connection-failure toast copy (pure): keeps the raw reason diagnosable
- * and tells the user the one thing that actually fixes OEM background
- * kills — self-start + ignore-battery-optimization（设置页"后台保活"一键直达，
- * 厂商路径见 KEEP_ALIVE_VENDOR_HINT）。The OS kill itself is outside app control
- * (see PlaybackService onTaskRemoved); this message is the documented guidance.
+ * Connection-failure toast copy (pure): 附上原始失败原因便于排障，并给出
+ * 简单可操作的建议（稍后重试 / 重启应用）。
  */
 fun controllerFailureMessage(reason: String): String =
     "播放器连接失败：$reason。请稍后重试；若持续失败可重启应用。"

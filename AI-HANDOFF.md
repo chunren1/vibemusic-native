@@ -24,7 +24,7 @@ app/src/main/java/com/cyk666/vibemusic/
 ## 2. 现状（2026-12-01）
 
 - 版本：**3.2.16-ai（versionCode 152）**，已发布；更准确的版本以 `git tag --sort=-creatordate | head -1` 为准；
-- 测试：**1293 用例 0 失败**，`./gradlew testDebugUnitTest` 实测 **约 3 分钟**（2026-12-16 起 maxParallelForks=4 并行分片）；
+- 测试：**1298 用例 0 失败**，`./gradlew testDebugUnitTest --offline` 实测 **约 1 分 46 秒**（maxParallelForks=4 并行分片，已开构建缓存与 configuration-cache）；
 - 主题：**三套深色主题**（曜石暖金 / 纯黑冷银 / 暖灰铜橙），颜色走语义 token，`scripts/check-colors.sh` 在 CI 拦截裸色值；
 - 更新器：`UpdateCheck.kt` 直接请求 **GitHub 公开 release API** 与 Gitee 镜像 → **本仓必须保持公开**，转私有会让应用内更新全挂。
 
@@ -44,6 +44,14 @@ app/src/main/java/com/cyk666/vibemusic/
 | 播放中被语音助手抢焦点：允许**短阶梯**补试（3/6/12/24s） | 千问等用永久焦点做 TTS，Media3 不回发 GAIN，此前策略 `playedBefore → -1` 导致"按两下才响" |
 | 通知栏按钮排布：**♡ / 上一首 / 播放 / 下一首 / 词** | 覆写 `getMediaButtons` 重排；收藏点击失败/未登录加 Toast + `notif-fav-*` 诊断，避免静默无反馈 |
 | Gitee 镜像 APK 上传超时策略：单次 25 分钟 + 低速检测（180s 低于 2KB/s 才放弃）+ 最多 3 次 + 幂等查资产 | GitHub 美国构建机→Gitee 实测上传仅约 12~17 KB/s，3.9MB APK 需 4~6 分钟；旧 300s/120s 上限必超时，且超时后 Gitee 侧可能已落地，重试前必须先查资产避免重复 |
+| 2026-12-25 审查优化（已合入代码，**未 bump 版本、未发新版**）：版本号仍 3.2.16-ai / 152 | 会话准入安全门 + 网络取消统一 + JSON 解析移出主线程 + 诊断/缓存/CI/清理，全量 1298 单测绿 |
+| `PlaybackService` 控制器准入：仅 `isTrusted` / 本包名 / `SystemUI` 放行，其余 `reject()`（`SessionAccessPolicy.kt`） | 服务 `exported=true`，不拦则任意 App 可连会话改收藏；外部不可信拒绝逻辑勿删（车机/第三方语音助手真机表现待验） |
+| `VibeApi` 网络统一走 `HttpAwait.awaitBody`（`suspendCancellableCoroutine`），已去掉 Retrofit 与 `media3.ui` 依赖 | 协程取消即 `call.cancel()`；旧 `suspendCoroutine` 取消刷新不释放 `refreshMutex` 曾卡死续期；勿再引回 Retrofit |
+| 公共数据接口「取数 + JSON 解析」整体包 `offMain`（`Dispatchers.Default`），`PublicApiOffMainWiringTest` 守此纪律 | `awaitBody` 恢复回协程上下文：只把 HTTP 放后台、解析留外面，解析仍会在 Main 跑 |
+| 冷启动种子走 `readHotspotDecoded`：Default 解码、回 Main 写状态，缓存命中即使解码为 null 也返回 Pair | `dailySettled`/`guessSettled` 必须在缓存命中时置位，否则「偶遇」启动加载又不会触发 |
+| `SilentFail` 限流非致命上报（Bugly `postCatchedException`，守护线程）+ `PlayDiag` 内存镜像 + `play-diag-io` 单线程 `commit` 落盘（`RING_MAX=32`） | 旧 `PlayDiag` 每次主线程拼 ring JSON + `apply`，`QueuedWork` 会反卡主线程；`commit` 只能在写盘线程跑 |
+| `playerOrigin`/`playlistOrigin` 用 `rememberSaveable(stateSaver = ScreenSaver)`；`app/compose-stability.conf` 声明 `List` stable；队列行用 `rememberStableCallback` | 已核验全仓 Compose 状态 List 无原地修改（都是新建列表替换）；若未来引入原地改 List 必须先撤 `kotlin.collections.List` 声明 |
+| `wantsRelease` 只匹配打包/签名任务；smoke 单次跑 `testDebugUnitTest assembleDebug lintRelease`；release 无条件跑 4 个 shell 守卫并合并 `lintRelease assembleRelease` | 旧写法按名字含 `Release` 拦 `lintRelease`，无密钥环境跑不了 lint；签名密码只在打 release 包时才强制 |
 
 ## 3. 雷区
 
@@ -81,6 +89,6 @@ git tag vX.Y.Z-ai && git push origin vX.Y.Z-ai   # 触发发版 CI
 ## 6. 第一小时清单
 
 - [ ] `git log --oneline -10`
-- [ ] 跑一次 `testDebugUnitTest`，确认 1250 例全绿
+- [ ] 跑一次 `testDebugUnitTest`，确认 1298 例全绿
 - [ ] 真机装 3.1.9，切三套主题看颜色是否跟着变
 - [ ] 读第 2 节，确认不把最近改动改回去

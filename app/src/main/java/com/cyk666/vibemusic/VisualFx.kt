@@ -118,6 +118,7 @@ fun isRowPlaying(rowKey: String, currentPlayingKey: String?): Boolean =
  * Callers pass [Build.VERSION.SDK_INT] implicitly; tests pass explicit ints.
  * API 26–30 keeps the existing alpha+scrim path — never crash.
  */
+@androidx.annotation.ChecksSdkIntAtLeast(api = android.os.Build.VERSION_CODES.S)
 fun supportsRenderEffectBlur(sdkInt: Int = android.os.Build.VERSION.SDK_INT): Boolean =
     sdkInt >= android.os.Build.VERSION_CODES.S
 
