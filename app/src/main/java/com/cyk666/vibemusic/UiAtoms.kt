@@ -144,7 +144,7 @@ enum class AppIconKind {
     SEARCH, EXPLORE, PLAY_CIRCLE, PERSON,
     PLAY, PAUSE, PREV, NEXT,
     CLOSE, MORE, HEART, DOWNLOAD, ADD, TIMER, QUEUE,
-    CHECK, CHEVRON_RIGHT, CHEVRON_LEFT,    HISTORY, TRENDING, MUSIC_NOTE, MESSAGE, SHARE,
+    CHECK, CHEVRON_RIGHT, CHEVRON_LEFT,    HISTORY, TRENDING, MUSIC_NOTE, MESSAGE, SHARE, SPARK,
     INFO, SETTINGS, MODE_SEQUENTIAL, MODE_LOOP, MODE_SINGLE, MODE_SHUFFLE
 }
 
@@ -297,7 +297,7 @@ fun EntryRow(
     @OptIn(ExperimentalFoundationApi::class)
     Row(
         modifier = modifier
-            .fillMaxWidth()
+            .fillMaxWidth().pressFeedback()
             .let {
                 if (onLongClick != null) {
                     it.combinedClickable(onClick = onClick, onLongClick = onLongClick)
@@ -458,7 +458,7 @@ fun SongMenuSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .clickable(enabled = a.enabled) { onAction(a.id) }
+                        .pressFeedback(enabled = a.enabled).clickable(enabled = a.enabled) { onAction(a.id) }
                         .padding(vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -486,7 +486,7 @@ fun MineSectionCard(
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(Radius.md),
-        colors = CardDefaults.cardColors(containerColor = UiSurface)
+        colors = CardDefaults.cardColors(containerColor = AppSurfaceHigh), elevation = CardDefaults.cardElevation(defaultElevation = Elevation.card)
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
             content()
@@ -498,7 +498,7 @@ fun MineSectionCard(
 @Composable
 fun MineDivider() {
     HorizontalDivider(
-        color = UiMuted.copy(alpha = 0.25f),
+        color = UiOutline,
         modifier = Modifier.padding(vertical = 4.dp)
     )
 }
@@ -595,7 +595,7 @@ fun resolveSleepChoice(selected: Int?, custom: String): Int? {
 
 @Composable
 fun FavHeart(faved: Boolean, onClick: () -> Unit, enabled: Boolean = true) {
-    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp)) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp).pressFeedback(enabled = enabled)) {
         AppIcon(
             kind = AppIconKind.HEART,
             tint = if (faved) UiFavRed else UiMuted,

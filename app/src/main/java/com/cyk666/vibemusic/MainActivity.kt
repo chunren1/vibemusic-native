@@ -3447,12 +3447,8 @@ class MainActivity : ComponentActivity() {
                 ) { innerPadding ->
                     Surface(modifier = Modifier.fillMaxSize(), color = AppBg) {
                         Box(modifier = Modifier.fillMaxSize()) {
-                        // Track B4: 150ms crossfade on tab content (GPU alpha only).
-                        Crossfade(
-                            targetState = screen,
-                            animationSpec = tween(TAB_CROSSFADE_MS),
-                            label = "tabSwitch"
-                        ) { s ->
+                        // tab 内容切换：AnimatedContent 淡入淡出（ScreenSwitch，2026-12-25 升级）。
+                        ScreenSwitch(target = screen) { s ->
                             when (s) {
                             is Screen.Assistant -> AssistantScreen(
                                 modifier = Modifier.padding(innerPadding),

@@ -146,193 +146,6 @@ import java.util.concurrent.TimeUnit
  */
 private const val PLAYER_COMPACT_HEIGHT_DP = 480
 
-@Composable
-fun HeroControls(
-    isPlaying: Boolean,
-    enabled: Boolean,
-    onPrev: () -> Unit,
-    onPlayPause: () -> Unit,
-    onNext: () -> Unit,
-    heroSize: Dp = 64.dp,
-    playMode: PlayMode = PlayMode.SEQUENTIAL,
-    onCycleMode: () -> Unit = {},
-    onOpenQueue: () -> Unit = {}
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(
-            onClick = onCycleMode,
-            enabled = enabled,
-            modifier = Modifier.size(48.dp).semantics {
-                contentDescription = "播放模式：" + playMode.label + "，点击切换"
-            }
-        ) {
-            AppIcon(playModeIconKind(playMode), if (enabled) InkOnDark else GrayMuted)
-        }
-        Spacer(Modifier.width(8.dp))
-        IconButton(
-            onClick = onPrev,
-            enabled = enabled,
-            modifier = Modifier.size(48.dp)
-        ) {
-            AppIcon(AppIconKind.PREV, if (enabled) InkOnDark else GrayMuted)
-        }
-        Spacer(Modifier.width(8.dp))
-        Box(
-            modifier = Modifier
-                .size(heroSize)
-                .clip(CircleShape)
-                .background(if (enabled) UiAccent else GrayMuted.copy(alpha = 0.4f))
-                .clickable(enabled = enabled, onClick = onPlayPause),
-            contentAlignment = Alignment.Center
-        ) {
-            // 金色实底上的前景必须用 onPrimary（近黑）：白字对 #D4A24E 只有 2.3:1。
-            AppIcon(
-                kind = if (isPlaying) AppIconKind.PAUSE else AppIconKind.PLAY,
-                tint = MaterialTheme.colorScheme.onPrimary,
-                size = heroSize * 0.45f
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        IconButton(
-            onClick = onNext,
-            enabled = enabled,
-            modifier = Modifier.size(48.dp)
-        ) {
-            AppIcon(AppIconKind.NEXT, if (enabled) InkOnDark else GrayMuted)
-        }
-        Spacer(Modifier.width(8.dp))
-        IconButton(
-            onClick = onOpenQueue,
-            enabled = enabled,
-            modifier = Modifier.size(48.dp)
-        ) {
-            AppIcon(AppIconKind.QUEUE, if (enabled) InkOnDark else GrayMuted)
-        }
-    }
-}
-
-@Composable
-private fun PlayerSeekSection(
-    positionMs: Long,
-    durationMs: Long,
-    enabled: Boolean,
-    onSeek: (Long) -> Unit
-) {
-    var dragging by remember { mutableStateOf(false) }
-    var dragValue by remember { mutableLongStateOf(0L) }
-    val shownMs = if (dragging) dragValue else positionMs
-    val sliderMax = durationMs.coerceAtLeast(1L).toFloat()
-    Column(modifier = Modifier.fillMaxWidth()) {
-        // 5dp custom track drawn under a transparent-track Slider:
-        // the value-based Slider in material3 1.3.0 has no track/thumb
-        // slots (only the experimental SliderState overload does), so
-        // the thick violet track is an overlay and the Slider itself
-        // supplies the drag handling + champagne thumb.
-        val sliderValue = shownMs.coerceIn(0L, durationMs.coerceAtLeast(0L)).toFloat()
-            .coerceIn(0f, sliderMax)
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .fillMaxWidth()
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(GrayMuted.copy(alpha = 0.35f))
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth((sliderValue / sliderMax).coerceIn(0f, 1f))
-                        .background(UiAccent)
-                )
-            }
-            Slider(
-                value = sliderValue,
-                onValueChange = {
-                    dragging = true
-                    dragValue = it.toLong()
-                },
-                onValueChangeFinished = {
-                    dragging = false
-                    onSeek(dragValue.coerceIn(0L, durationMs.coerceAtLeast(0L)))
-                },
-                valueRange = 0f..sliderMax,
-                enabled = enabled && durationMs > 0,
-                colors = SliderDefaults.colors(
-                    thumbColor = Champagne,
-                    activeTrackColor = Color.Transparent,
-                    inactiveTrackColor = Color.Transparent
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = formatDuration((shownMs / 1000).toInt()),
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = FontFamily.Monospace
-                ),
-                color = InkOnDark
-            )
-            Text(
-                text = formatDuration((durationMs.coerceAtLeast(0L) / 1000).toInt()),
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = FontFamily.Monospace
-                ),
-                color = GrayMuted
-            )
-        }
-    }
-}
-
-@Composable
-private fun LyricOffsetRow(
-    offsetMs: Long,
-    onStep: (Int) -> Unit,
-    onReset: () -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        TextButton(
-            onClick = { onStep(-1) },
-            enabled = offsetMs > -LYRIC_OFFSET_MAX_MS,
-            modifier = Modifier.heightIn(min = 48.dp)
-        ) {
-            Text("−0.1秒")
-        }
-        Text(
-            text = "歌词校准 " + formatLyricOffset(offsetMs),
-            style = MaterialTheme.typography.bodySmall,
-            color = GrayMuted,
-            maxLines = 1
-        )
-        TextButton(
-            onClick = { onStep(1) },
-            enabled = offsetMs < LYRIC_OFFSET_MAX_MS,
-            modifier = Modifier.heightIn(min = 48.dp)
-        ) {
-            Text("+0.1秒")
-        }
-        if (offsetMs != 0L) {
-            TextButton(
-                onClick = onReset,
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) {
-                Text("复位")
-            }
-        }
-    }
-}
 
 @Composable
 fun PlayerScreen(
@@ -428,7 +241,7 @@ fun PlayerScreen(
     // 播放状态与切页变化，留在这里（GPU 图层属性，切页本身由 Crossfade 承担）。
     val coverScale by animateFloatAsState(
         targetValue = if (view == PlayerView.COVER && isPlaying) 1f else 0.92f,
-        animationSpec = tween(300),
+        animationSpec = gentleSpring(),
         label = "coverScale"
     )
     val coverCornerDp by animateDpAsState(
@@ -496,7 +309,7 @@ fun PlayerScreen(
         // clipToBounds：28px RenderEffect 会把边缘颜色向外扩散，不裁就会溢出到
         // 系统导航栏所在的那一条（配上下方透明系统栏，看起来就是"底部有块透明的"）。
         Box(modifier = Modifier.matchParentSize().clipToBounds()) {
-            PlayerBackdrop(coverUrl = coverUrl)
+            PlayerBackdrop(coverUrl = coverUrl, isPlaying = isPlaying)
         }
         Box(
             modifier = Modifier.matchParentSize().background(
@@ -509,12 +322,8 @@ fun PlayerScreen(
                 )
             )
         )
-        // Track B4: 200ms crossfade between 封面 and 歌词 (GPU alpha only).
-        Crossfade(
-            targetState = view,
-            animationSpec = tween(PLAYER_VIEW_CROSSFADE_MS),
-            label = "playerView"
-        ) { v ->
+        // 封面 ⇄ 歌词：缩放 + 上滑 + 淡入的 AnimatedContent 转场（2026-12-25 升级）。
+        PlayerViewSwitch(target = view) { v ->
             if (v == PlayerView.LYRICS && song != null) {
             Column(
                 modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
@@ -860,7 +669,7 @@ fun PlayerScreen(
                     Text(
                         text = lyricPreviewLine(lines, effPositionMs) ?: "暂无歌词",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Champagne.copy(alpha = 0.85f),
+                        color = UiAccentSoft.copy(alpha = 0.85f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center

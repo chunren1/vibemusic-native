@@ -21,27 +21,43 @@ enum class AppTheme(
     val label: String,
     val bg: Color,
     val surface: Color,
+    val surfaceHigh: Color,
+    val outline: Color,
     val accent: Color,
     val accentSoft: Color,
     val ink: Color,
-    val muted: Color
+    val muted: Color,
+    val success: Color,
+    val warning: Color,
+    val danger: Color,
+    val isLight: Boolean = false
 ) {
     /** 黑金：原有的样子。 */
     OBSIDIAN(
-        "曜石·金", Color(0xFF0B0B0C), Color(0xFF151516),
-        Color(0xFFD4A24E), Color(0xFFE8C98A), Color(0xFFEDEDF2), Color(0xFF9CA3AF)
+        "曜石·金", Color(0xFF0B0B0C), Color(0xFF151516), Color(0xFF1E1E21), Color(0xFF2C2C31),
+        Color(0xFFD4A24E), Color(0xFFE8C98A), Color(0xFFEDEDF2), Color(0xFF9CA3AF),
+        Color(0xFF5BD08A), Color(0xFFE8B84B), Color(0xFFF26D6D)
     ),
 
     /** 纯黑 + 冷银：去金色，黑白极简，OLED 上最省电。 */
     OLED(
-        "纯黑·银", Color(0xFF000000), Color(0xFF0C0C0D),
-        Color(0xFFD7DBE0), Color(0xFFF2F4F7), Color(0xFFFFFFFF), Color(0xFF9AA0A6)
+        "纯黑·银", Color(0xFF000000), Color(0xFF0C0C0D), Color(0xFF161618), Color(0xFF252529),
+        Color(0xFFD7DBE0), Color(0xFFF2F4F7), Color(0xFFFFFFFF), Color(0xFF9AA0A6),
+        Color(0xFF4ADE80), Color(0xFFFACC15), Color(0xFFF87171)
     ),
 
     /** 暖灰 + 铜橙：像旧纸与铜器，长时间看不刺眼。 */
     WARM_GRAY(
-        "暖灰·铜", Color(0xFF1A1917), Color(0xFF262320),
-        Color(0xFFC97B4A), Color(0xFFE0A57E), Color(0xFFF2EDE4), Color(0xFFA69C8F)
+        "暖灰·铜", Color(0xFF1A1917), Color(0xFF262320), Color(0xFF332F2A), Color(0xFF403A33),
+        Color(0xFFC97B4A), Color(0xFFE0A57E), Color(0xFFF2EDE4), Color(0xFFA69C8F),
+        Color(0xFF7FB88A), Color(0xFFE0A84E), Color(0xFFE07A6A)
+    ),
+
+    /** 宣纸 + 古铜金：暖白底 + 深墨字，白天阅读不刺眼。 */
+    PAPER(
+        "宣纸·金", Color(0xFFF6F1E8), Color(0xFFFFFCF7), Color(0xFFFFFFFF), Color(0xFFE2D7C6),
+        Color(0xFF8F5E18), Color(0xFF6B4512), Color(0xFF1F1A14), Color(0xFF6B645A),
+        Color(0xFF1F6B41), Color(0xFF8A5A0A), Color(0xFFA92F2F), isLight = true
     );
 
     companion object {
@@ -71,12 +87,32 @@ val AppBg: Color @Composable get() = ThemeState.current.bg
 val AppSurface: Color @Composable get() = ThemeState.current.surface
 val InkOnDark: Color @Composable get() = ThemeState.current.ink
 val GrayMuted: Color @Composable get() = ThemeState.current.muted
+/** 抬升表面：卡片/浮层/底栏玻璃的上层底色，比 surface 亮一档。 */
+val AppSurfaceHigh: Color @Composable get() = ThemeState.current.surfaceHigh
+/** 发丝描边：卡片/玻璃容器的 1dp 轮廓，暗色下靠它拉出层次。 */
+val UiOutline: Color @Composable get() = ThemeState.current.outline
+/** 语义色（随主题，浅色主题下自动换成深一档保证对比度）。 */
+val UiSuccess: Color @Composable get() = ThemeState.current.success
+val UiWarning: Color @Composable get() = ThemeState.current.warning
+val UiDanger: Color @Composable get() = ThemeState.current.danger
+/** 是否浅色主题：系统栏图标/遮罩方向据此翻转。 */
+val UiIsLight: Boolean @Composable get() = ThemeState.current.isLight
 internal val Champagne = Color(0xFFF5E6C8)
 
-// 封面遮罩：半透明黑，与主题无关（任何主题下都要压暗底图），但必须有名字
-val UiScrimTop = Color(0x99000000)
-val UiScrimMid = Color(0x66000000)
-val UiScrimBottom = Color(0xCC000000)
+// 封面遮罩：暗色主题压暗底图；浅色主题改成暖白雾面，保证上面的深色文字对比度。
+val UiScrimTop: Color @Composable get() =
+    if (UiIsLight) ThemeState.current.bg.copy(alpha = 0.30f) else Color(0x99000000)
+val UiScrimMid: Color @Composable get() =
+    if (UiIsLight) ThemeState.current.bg.copy(alpha = 0.50f) else Color(0x66000000)
+val UiScrimBottom: Color @Composable get() =
+    if (UiIsLight) ThemeState.current.bg.copy(alpha = 0.86f) else Color(0xCC000000)
+
+/** 阴影档位（dp）：卡片/悬浮底栏/弹层。 */
+object Elevation {
+    val card = 2.dp
+    val raised = 6.dp
+    val floating = 12.dp
+}
 
 // ---- 尺寸 token（2026-12-04）----
 //

@@ -194,7 +194,7 @@ private fun DrawScope.drawDp(dp: Float): Float = dp * density
  * (PLAYER_BACKDROP_REQ_PX) — indistinguishable under blur + scrim.
  */
 @Composable
-fun BoxScope.PlayerBackdrop(coverUrl: String?) {
+fun BoxScope.PlayerBackdrop(coverUrl: String?, isPlaying: Boolean = false) {
     val ctx = LocalContext.current
     val request = remember(coverUrl, ctx) {
         ImageRequest.Builder(ctx)
@@ -224,6 +224,8 @@ fun BoxScope.PlayerBackdrop(coverUrl: String?) {
         contentScale = ContentScale.Crop,
         modifier = backdropModifier
     )
+    // 封面主色环境光（左上）+ 主题暖金光（右下），随播放呼吸。
+    PlayerAmbientGlow(coverUrl = coverUrl, isPlaying = isPlaying)
 }
 
 /**
@@ -237,77 +239,3 @@ fun BoxScope.PlayerBackdrop(coverUrl: String?) {
  * into [baseAngle] (freeze, no snap); resume re-anchors the clock to that
  * base (continue, no jump); a new [spinKey] resets everything per song.
  */
-@Composable
-fun VinylCover(
-    coverUrl: String?,
-    isPlaying: Boolean,
-    spinKey: Any?,
-    scale: Float = 1f,
-    cornerDp: Dp = 160.dp,
-    fraction: Float = 0.72f,
-    modifier: Modifier = Modifier
-) {
-    val running = vinylShouldSpin(isPlaying, spinKey != null)
-    val spinTransition = rememberInfiniteTransition(label = "vinylSpin")
-    val spinState = spinTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(VINYL_ROTATION_MS.toInt(), easing = LinearEasing)
-        ),
-        label = "vinylAngle"
-    )
-    var baseAngle by remember(spinKey) { mutableFloatStateOf(0f) }
-    var anchorSpin by remember(spinKey) { mutableFloatStateOf(0f) }
-    var wasRunning by remember(spinKey) { mutableStateOf(false) }
-    val angle: Float = if (running) {
-        val spin by spinState
-        if (!wasRunning) {
-            anchorSpin = spin
-        }
-        SideEffect { wasRunning = true }
-        vinylSpinAngle(baseAngle, spin, anchorSpin)
-    } else {
-        SideEffect {
-            if (wasRunning) {
-                baseAngle = vinylSpinAngle(baseAngle, spinState.value, anchorSpin)
-                wasRunning = false
-            }
-        }
-        baseAngle
-    }
-    val ctx = LocalContext.current
-    val discModifier = modifier
-        .fillMaxWidth(fraction)
-        .aspectRatio(1f)
-        .graphicsLayer {
-            rotationZ = angle
-            scaleX = scale
-            scaleY = scale
-        }
-        .shadow(16.dp, RoundedCornerShape(cornerDp))
-        .clip(RoundedCornerShape(cornerDp))
-    if (coverUrl.isNullOrBlank()) {
-        AsyncImage(
-            model = R.drawable.cover_default,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = discModifier
-        )
-        return
-    }
-    val request = remember(coverUrl, ctx) {
-        ImageRequest.Builder(ctx)
-            .data(coverModelOrDefault(coverUrl))
-            .size(VINYL_COVER_REQ_PX)
-            .crossfade(true)
-            .error(R.drawable.cover_default)
-            .build()
-    }
-    AsyncImage(
-        model = request,
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        modifier = discModifier
-    )
-}

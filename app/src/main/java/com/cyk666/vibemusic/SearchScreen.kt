@@ -225,7 +225,7 @@ fun SearchScreen(
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(Radius.pill),
+            shape = RoundedCornerShape(Radius.pill), colors = searchFieldColors(),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { onSearch() }),
             modifier = Modifier.fillMaxWidth()
@@ -236,7 +236,7 @@ fun SearchScreen(
                 suggestions.forEach { s ->
                     Row(
                         modifier = Modifier
-                            .fillMaxWidth()
+                            .fillMaxWidth().pressFeedback()
                             .clickable { onSuggestionSelect(s) }
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically

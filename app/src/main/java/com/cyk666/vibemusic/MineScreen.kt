@@ -376,10 +376,12 @@ private fun MineUserCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .entranceReveal()
             .heightIn(min = 140.dp)
-            .clip(RoundedCornerShape(Radius.lg))
+            .clip(RoundedCornerShape(Radius.lg)).border(1.dp, UiOutline, RoundedCornerShape(Radius.lg))
+            .pressFeedback()
             .clickable(onClick = onClick)
-            .background(AppSurface)
+            .background(Brush.linearGradient(listOf(AppSurfaceHigh, AppSurface)))
     ) {
         if (shouldShowMineBg(bgUrl)) {
             AsyncImage(
@@ -442,8 +444,9 @@ private fun MineTripleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(Radius.lg))
-            .background(AppSurface)
+            .entranceReveal(index = 1)
+            .clip(RoundedCornerShape(Radius.lg)).border(1.dp, UiOutline, RoundedCornerShape(Radius.lg))
+            .background(Brush.linearGradient(listOf(AppSurfaceHigh, AppSurface)))
             .padding(vertical = 8.dp)
     ) {
         items.forEach { e ->
@@ -451,7 +454,7 @@ private fun MineTripleRow(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 64.dp)
-                    .clickable { onCell(e.id) }
+                    .pressFeedback().clickable { onCell(e.id) }
                     .padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
@@ -476,12 +479,3 @@ private fun MineTripleRow(
         }
     }
 }
-
-fun avatarInitial(name: String): String {
-    for (ch in name.trim()) {
-        if (ch.isLetterOrDigit()) return ch.uppercaseChar().toString()
-    }
-    return "♪"
-}
-
-fun shouldShowMineBg(bgImage: String): Boolean = bgImage.isNotBlank()

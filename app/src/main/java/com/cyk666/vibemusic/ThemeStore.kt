@@ -47,11 +47,15 @@ fun rememberAppTheme(context: Context): AppThemeHandle {
     LaunchedEffect("app-theme") {
         theme = ThemeStore.load(context)
         ThemeState.set(theme)
+        applyThemeSystemBars(context, theme)
         loaded = true
     }
     // 首次加载不算用户操作；之后每次切换都落盘（调用方不必再管持久化）
     LaunchedEffect(theme, loaded) {
-        if (loaded) ThemeStore.save(context, theme)
+        if (loaded) {
+            ThemeStore.save(context, theme)
+            applyThemeSystemBars(context, theme)
+        }
     }
     return AppThemeHandle(theme) { picked ->
         theme = picked

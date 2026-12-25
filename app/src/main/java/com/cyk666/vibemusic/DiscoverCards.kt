@@ -2,6 +2,7 @@ package com.cyk666.vibemusic
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -46,10 +49,20 @@ internal fun HomeSongCard(
     onPlay: () -> Unit,
     onOverflow: () -> Unit
 ) {
+    val cardShape = RoundedCornerShape(Radius.lg)
     Row(
         modifier = Modifier
             .width(248.dp)
-            .background(UiSurface, RoundedCornerShape(Radius.lg))
+            .entranceReveal()
+            .shadow(Elevation.card, cardShape)
+            .clip(cardShape)
+            .background(
+                Brush.linearGradient(
+                    listOf(AppSurfaceHigh.copy(alpha = 0.95f), UiSurface)
+                )
+            )
+            .border(1.dp, UiOutline, cardShape)
+            .pressFeedback()
             .combinedClickable(onClick = onPlay, onLongClick = onOverflow)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -136,6 +149,8 @@ internal fun EncounterRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .entranceReveal()
+            .pressFeedback()
             .clickable(onClick = onPlay)
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -179,7 +194,10 @@ internal fun TreasureCell(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier.clickable(onClick = onTap)
+        modifier = modifier
+            .entranceReveal()
+            .pressFeedback()
+            .clickable(onClick = onTap)
     ) {
         AsyncImage(
             model = coverModelOrDefault(playlist.picUrl),
@@ -190,6 +208,7 @@ internal fun TreasureCell(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
+                .shadow(Elevation.card, RoundedCornerShape(Radius.lg))
                 .clip(RoundedCornerShape(Radius.lg))
                 .background(UiMuted.copy(alpha = 0.25f))
         )

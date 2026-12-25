@@ -179,6 +179,8 @@ fun EmptyStateLine(
         modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        EmptyStateArt()
+        Spacer(Modifier.height(4.dp))
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
@@ -226,79 +228,6 @@ fun miniProgressFraction(positionMs: Long, durationMs: Long): Float? =
         null
     }
 
-@Composable
-fun MiniPlayerBar(
-    song: Song?,
-    isPlaying: Boolean,
-    onTap: () -> Unit,
-    onPlayPause: () -> Unit,
-    positionMs: Long = 0L,
-    durationMs: Long = 0L,
-    onOpenQueue: () -> Unit = {}
-) {
-    if (song == null) return
-    val progress = miniProgressFraction(positionMs, durationMs)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(Radius.lg))
-            .background(AppSurface)
-            .clickable(onClick = onTap)
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            if (progress != null) {
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier.fillMaxWidth().height(2.dp),
-                    color = UiAccent,
-                    trackColor = GrayMuted.copy(alpha = 0.3f)
-                )
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                CoverImage(
-                    coverUrl = song.coverUrl,
-                    size = 40.dp,
-                    cornerDp = 8.dp,
-                    iconSize = 20.dp
-                )
-                Spacer(Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = song.name.ifBlank { "(untitled)" },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = InkOnDark,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = song.artist,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = GrayMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                IconButton(onClick = onPlayPause, modifier = Modifier.size(48.dp)) {
-                    AppIcon(
-                        kind = if (isPlaying) AppIconKind.PAUSE else AppIconKind.PLAY,
-                        tint = UiAccent
-                    )
-                }
-                IconButton(onClick = onOpenQueue, modifier = Modifier.size(48.dp)) {
-                    AppIcon(kind = AppIconKind.QUEUE, tint = GrayMuted)
-                }
-            }
-        }
-    }
-}
-
 /** Settings row shell: full-width, >= 56dp touch height, chevron, ellipsis. */
 @Composable
 fun SettingsRowShell(
@@ -309,7 +238,7 @@ fun SettingsRowShell(
     onClick: (() -> Unit)? = null
 ) {
     val base = Modifier
-        .fillMaxWidth()
+        .fillMaxWidth().pressFeedback(enabled = onClick != null)
         .heightIn(min = 56.dp)
         .padding(vertical = 8.dp)
     Row(

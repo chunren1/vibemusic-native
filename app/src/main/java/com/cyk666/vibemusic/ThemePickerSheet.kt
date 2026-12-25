@@ -48,7 +48,7 @@ fun ThemePickerSheet(
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             Text("选择主题", style = MaterialTheme.typography.titleMedium)
             Text(
-                text = "三套均为深色，区别在背景与表面明度；强调色保持一致。",
+                text = "三套深色 + 一套宣纸浅色；浅色会自动切换系统栏图标与遮罩。",
                 style = MaterialTheme.typography.bodySmall,
                 color = GrayMuted,
                 modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)

@@ -1,87 +1,140 @@
 package com.cyk666.vibemusic
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 
 /**
- * 底部导航栏（从 `MainActivity.kt` 抽出，2026-11-09）。
+ * 底部导航栏（从 MainActivity.kt 抽出，2026-11-09）。
  *
- * 抽出的原因：加「助手」tab 时 `MainActivity.kt` 纯 LOC 已顶到 3408/3409 的体量棘轮上限
- * （`scripts/check-file-size.sh` 只降不升），而每个 tab 是 11 行手写 `NavigationBarItem`。
- * 把整块搬进独立文件后，Activity 那边只剩一次调用，且以后加 tab 不必再动 3900 行的文件。
+ * 选中态仍是外部传进的下标：screen → tab 的映射属于导航语义，留在 Activity。
  *
- * 2026-12-04：5 项 → 4 项，去掉「播放」。
- * 网易云 / QQ 音乐 / Apple Music / Spotify 的底栏都没有「播放」——播放页是全屏浮层，
- * 入口是迷你播放条（MiniPlayerBar）。原来「播放」tab 和迷你条指向同一个页面，功能重复，
- * 还占掉一个 tab 位。去掉后底栏只留真正的导航目的地。
- *
- * 选中态仍是外部传进来的下标：`screen` → tab 的映射属于导航语义，留在 Activity
- * （那里能一眼看全 `Screen` 的所有分支）。
+ * 2026-12-25 视觉升级：Material3 NavigationBar 换成自绘玻璃胶囊栏 ——
+ * 悬浮圆角容器 + 顶部发丝描边 + 渐变表面；选中项有暖金药丸底、图标 spring 弹跳
+ * 与配色过渡，点击给轻触觉反馈。四项语义（首页/搜索/助手/我的）保持不变。
  */
+private data class BottomTab(val screen: Screen, val label: String, val icon: AppIconKind)
+
 @Composable
 internal fun AppBottomBar(
     selectedTab: Int,
     onSelect: (Screen) -> Unit
 ) {
-    NavigationBar {
-        NavigationBarItem(
-            selected = selectedTab == 0,
-            onClick = { onSelect(Screen.Discover) },
-            label = { Text("首页") },
-            icon = {
-                AppIcon(
-                    kind = AppIconKind.EXPLORE,
-                    tint = if (selectedTab == 0) UiAccent else GrayMuted,
-                    filled = selectedTab == 0
-                )
-            }
+    val tap = rememberTapHaptic()
+    val tabs = remember {
+        listOf(
+            BottomTab(Screen.Discover, "首页", AppIconKind.EXPLORE),
+            BottomTab(Screen.Search, "搜索", AppIconKind.SEARCH),
+            BottomTab(Screen.Assistant, "助手", AppIconKind.SPARK),
+            BottomTab(Screen.Mine, "我的", AppIconKind.PERSON)
         )
-        NavigationBarItem(
-            selected = selectedTab == 1,
-            onClick = { onSelect(Screen.Search) },
-            label = { Text("搜索") },
-            icon = {
-                AppIcon(
-                    kind = AppIconKind.SEARCH,
-                    tint = if (selectedTab == 1) UiAccent else GrayMuted,
-                    filled = selectedTab == 1
+    }
+    val shape = RoundedCornerShape(Radius.xl)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(62.dp)
+                .shadow(Elevation.floating, shape)
+                .clip(shape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            AppSurfaceHigh.copy(alpha = 0.97f),
+                            AppSurface.copy(alpha = 0.98f)
+                        )
+                    )
                 )
-            }
-        )
-        NavigationBarItem(
-            selected = selectedTab == 2,
-            onClick = { onSelect(Screen.Assistant) },
-            label = { Text("助手") },
-            icon = {
-                // 星芒 ✦：与其它 tab 同族的单色矢量符号，选中金/未选中灰。
-                // 不用卡通 IP：多色 emoji 混在单色图标组里必然违和（2026-11-11 反馈）。
-                Icon(
-                    imageVector = Icons.Filled.AutoAwesome,
-                    contentDescription = null,
-                    tint = if (selectedTab == 2) UiAccent else GrayMuted,
-                    modifier = Modifier.size(24.dp)
+                .border(1.dp, UiOutline, shape)
+                .padding(horizontal = 6.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            tabs.forEachIndexed { index, tab ->
+                val selected = selectedTab == index
+                val tint by animateColorAsState(
+                    targetValue = if (selected) UiAccent else GrayMuted,
+                    animationSpec = tween(Motion.BASE_MS),
+                    label = "tabTint"
                 )
-            }
-        )
-        NavigationBarItem(
-            selected = selectedTab == 3,
-            onClick = { onSelect(Screen.Mine) },
-            label = { Text("我的") },
-            icon = {
-                AppIcon(
-                    kind = AppIconKind.PERSON,
-                    tint = if (selectedTab == 3) UiAccent else GrayMuted,
-                    filled = selectedTab == 3
+                val pill by animateColorAsState(
+                    targetValue = if (selected) UiAccent.copy(alpha = 0.16f) else Color.Transparent,
+                    animationSpec = tween(Motion.BASE_MS),
+                    label = "tabPill"
                 )
+                val iconScale by animateFloatAsState(
+                    targetValue = if (selected) 1.12f else 1f,
+                    animationSpec = bouncySpring(),
+                    label = "tabIconScale"
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(Radius.lg))
+                        .background(pill)
+                        .pressFeedback()
+                        .clickable {
+                            tap()
+                            onSelect(tab.screen)
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .graphicsLayer {
+                                scaleX = iconScale
+                                scaleY = iconScale
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AppIcon(
+                            kind = tab.icon,
+                            tint = tint,
+                            filled = selected,
+                            size = 22.dp,
+                            contentDescription = null
+                        )
+                    }
+                    Text(
+                        text = tab.label,
+                        style = AppType.Label,
+                        color = tint
+                    )
+                }
             }
-        )
+        }
     }
 }

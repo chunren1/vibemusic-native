@@ -235,6 +235,19 @@ internal fun DrawScope.drawKind(kind: AppIconKind, c: Color, filled: Boolean, s:
             line(pt(17f, 17f), pt(18.6f, 18.6f), w, c)
             drawCircle(color = c, radius = 1.6f * s, center = pt(12f, 12f), style = Fill)
         }
+        AppIconKind.SPARK -> {
+            // 四芒星：助手 tab 的统一单色符号（填充/描边双态）。
+            val star = Path().apply {
+                moveTo(12f * s, 3f * s)
+                quadraticTo(13.4f * s, 10.6f * s, 21f * s, 12f * s)
+                quadraticTo(13.4f * s, 13.4f * s, 12f * s, 21f * s)
+                quadraticTo(10.6f * s, 13.4f * s, 3f * s, 12f * s)
+                quadraticTo(10.6f * s, 10.6f * s, 12f * s, 3f * s)
+                close()
+            }
+            drawPath(path = star, color = c, style = if (filled) Fill else Stroke(w))
+            drawCircle(color = c, radius = 1.4f * s, center = pt(19f, 5f), style = Fill)
+        }
         // MODE_* 无 Canvas 分支：四种播放模式走官方 material-icons-extended
         // 向量 (AppIcon 直接渲染 modeMaterialIcon)，永不到达 drawKind。
         else -> Unit
@@ -268,6 +281,7 @@ fun defaultAppIconLabel(kind: AppIconKind): String? = when (kind) {
     AppIconKind.INFO -> "提示"
     AppIconKind.SETTINGS -> "设置"
     AppIconKind.PERSON -> "我的"
+    AppIconKind.SPARK -> "助手"
     AppIconKind.EXPLORE -> "发现"
     AppIconKind.HISTORY -> "历史"
     AppIconKind.TRENDING -> "热门"
