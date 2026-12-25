@@ -54,7 +54,7 @@ fun OfflineScreen(
     totalBytes: Long = 0L,
     loading: Boolean = false,
     onPlayAt: (Int) -> Unit = {},
-    onDelete: (OfflineMeta) -> Unit = {},
+    onDelete: (OfflineMeta) -> Unit, onPlayNext: (Song) -> Unit = {},
     onDeleteMany: (List<OfflineMeta>) -> Unit = {},
     onBack: () -> Unit = {},
     onGoSearch: () -> Unit = {},
@@ -190,14 +190,14 @@ fun OfflineScreen(
             title = target.name.ifBlank { "(untitled)" },
             actions = listOf(
                 SongMenuAction("play", "播放", enabled = idx >= 0),
-                SongMenuAction("delete", "删除下载", danger = true)
+                SongMenuAction("delete", "删除下载", danger = true), SongMenuAction("play_next", "下一首播放")
             ),
             onAction = { id ->
                 when (id) {
                     "play" -> if (idx >= 0) onPlayAt(idx)
+                    "play_next" -> onPlayNext(target.toSong())
                     "delete" -> confirmDelete = target
-                }
-                sheetFor = null
+                }; sheetFor = null
             },
             onDismiss = { sheetFor = null }
         )

@@ -151,7 +151,7 @@ fun DiscoverScreen(
     downloadingKeys: Set<String> = emptySet(),
     downloadedKeys: Set<String> = emptySet(),
     onToggleFav: (Song) -> Unit = {},
-    onAddToPlaylist: (Song) -> Unit = {},
+    onAddToPlaylist: (Song) -> Unit = {}, onPlayNext: (Song) -> Unit = {},
     onDownload: (Song) -> Unit = {},
     onGoSearch: () -> Unit = {},
     onOpenHistory: () -> Unit = {}
@@ -412,20 +412,14 @@ fun DiscoverScreen(
             title = target.name.ifBlank { "(untitled)" },
             actions = listOf(
                 SongMenuAction("fav", if (faved) "取消收藏" else "收藏"),
-                SongMenuAction(
-                    "download",
-                    when {
-                        dlKey in downloadingKeys -> "下载中…"
-                        dlKey in downloadedKeys -> "已下载"
-                        else -> "下载"
-                    },
-                    enabled = dlKey !in downloadingKeys
-                ),
+                SongMenuAction("play_next", "下一首播放"),
+                SongMenuAction("download", if (dlKey in downloadingKeys) "下载中…" else if (dlKey in downloadedKeys) "已下载" else "下载", enabled = dlKey !in downloadingKeys),
                 SongMenuAction("add", "加入歌单")
             ),
             onAction = { id ->
                 when (id) {
                     "fav" -> onToggleFav(target)
+                    "play_next" -> onPlayNext(target)
                     "download" -> onDownload(target)
                     "add" -> onAddToPlaylist(target)
                 }

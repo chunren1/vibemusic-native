@@ -180,82 +180,6 @@ fun CacheManageRow(
 }
 
 @Composable
-fun OrientationModeRow(
-    mode: OrientationMode,
-    onSelect: (OrientationMode) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "屏幕方向",
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = orientationModeSubtitle(mode),
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        TextButton(
-            onClick = { onSelect(OrientationMode.LOCK_PORTRAIT) },
-            enabled = mode != OrientationMode.LOCK_PORTRAIT
-        ) {
-            Text(if (mode == OrientationMode.LOCK_PORTRAIT) "✓锁定竖屏" else "锁定竖屏")
-        }
-        TextButton(
-            onClick = { onSelect(OrientationMode.FOLLOW_SYSTEM) },
-            enabled = mode != OrientationMode.FOLLOW_SYSTEM
-        ) {
-            Text(if (mode == OrientationMode.FOLLOW_SYSTEM) "✓跟随系统" else "跟随系统")
-        }
-    }
-}
-
-@Composable
-fun VersionRow(
-    versionLabel: String,
-    checking: Boolean,
-    onCheck: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(
-            text = versionLabel.ifBlank { formatVersionLabel("") },
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        Spacer(Modifier.width(8.dp))
-        TextButton(onClick = onCheck, enabled = !checking) {
-            if (checking) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
-                    strokeWidth = 2.dp
-                )
-                Spacer(Modifier.width(6.dp))
-            }
-            Text("检查更新")
-        }
-    }
-}
-
-@Composable
 fun SettingsSectionTitle(text: String) {
     Text(
         text = text,
@@ -277,6 +201,7 @@ fun SettingsScreen(
     orientationMode: OrientationMode = OrientationMode.LOCK_PORTRAIT,
     onSelectOrientation: (OrientationMode) -> Unit = {},
     theme: AppTheme = AppTheme.OBSIDIAN, onSelectTheme: (AppTheme) -> Unit = {},
+    searchSingleOnly: Boolean = false, onToggleSearchSingleOnly: (Boolean) -> Unit = {},
     onClearCache: () -> Unit,
     onBack: () -> Unit,
     onLoginClick: () -> Unit = {},
@@ -398,6 +323,7 @@ fun SettingsScreen(
             SettingsRowShell(title = storageRow.title, subtitle = storageRow.subtitle)
             MineDivider()
         }
+        PlaySettingSection(searchSingleOnly, onToggleSearchSingleOnly)
         SettingsSectionTitle("关于与退出")
         MineSectionCard {
             ThemeSettingRow(themeRow.title, themeRow.subtitle) { showThemeSheet = true }

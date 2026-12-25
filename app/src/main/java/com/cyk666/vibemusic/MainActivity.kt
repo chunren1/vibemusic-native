@@ -137,40 +137,16 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 
-/** 通知栏「词」/未登录点♡ 拉起 App 时的 extra：直接打开播放页歌词视图。 */
-const val EXTRA_OPEN_LYRICS = "open_lyrics"
-
 class MainActivity : ComponentActivity() {
 
     /** 通知栏请求「打开歌词」的计数器（Compose 在 composition 里消费）。 */
     private val openLyricsTick = androidx.compose.runtime.mutableIntStateOf(0)
 
-    /**
-     * 外部音频 intent（微信「用其他应用打开」/「分享到」）→ 一次性交接给 Compose。
-     * 这里只解析 URI；元信息读取是阻塞 I/O，放到 buildMediaItems 的 IO 线程。
-     * 播放仍走既有 MediaController，不新增播放入口、不碰通知/媒体按钮路径。
-     */
-    private fun handleLocalAudioIntent(intent: Intent?) {
-        val uris = LocalAudioIntent.urisFrom(intent)
-        if (uris.isNotEmpty()) LocalAudioIntent.submit(uris)
-    }
-
-    /** 通知栏点「词」：清掉 extra 并让界面切到播放页歌词视图。 */
-    private fun handleLyricsIntent(intent: Intent?) {
-        if (intent?.getBooleanExtra(EXTRA_OPEN_LYRICS, false) == true) {
-            try {
-                intent.removeExtra(EXTRA_OPEN_LYRICS)
-            } catch (_: Exception) {
-            }
-            openLyricsTick.intValue += 1
-        }
-    }
-
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         handleLocalAudioIntent(intent)
-        handleLyricsIntent(intent)
+        handleLyricsIntent(intent) { openLyricsTick.intValue += 1 }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -182,7 +158,7 @@ class MainActivity : ComponentActivity() {
         // 又被当成新请求重播一次 → 每次进 App 都弹「这个音频文件播放失败」。
         // onNewIntent 覆盖真正的「又来一个新分享」。
         if (savedInstanceState == null) handleLocalAudioIntent(intent)
-        handleLyricsIntent(intent)
+        handleLyricsIntent(intent) { openLyricsTick.intValue += 1 }
         // Edge-to-edge with a single theme background behind the status
         // bar: transparent bars + dark icons so no translucent band shows.
         enableEdgeToEdge(
@@ -500,7 +476,7 @@ class MainActivity : ComponentActivity() {
                 )
             }
             AssistantNoticeEffect(assistant) { showError(it) }
-            val appTheme = rememberAppTheme(context)
+            val appTheme = rememberAppTheme(context); val searchPrefs = rememberSearchPrefs(context)
             var orientationMode by remember { mutableStateOf(OrientationMode.LOCK_PORTRAIT) }
             fun applyOrientationMode(mode: OrientationMode) {
                 requestedOrientation = if (mode == OrientationMode.FOLLOW_SYSTEM) {
@@ -907,7 +883,7 @@ class MainActivity : ComponentActivity() {
             // current index (existing queue intact) and start it. Same
             // playGen + gate + availability-snapshot idiom as playAt, so
             // stale async landings and restore-position guards keep working.
-            fun playSingleFromSearch(song: Song) {
+            fun playSingleFromSearch(song: Song, searchList: List<Song>? = null, searchIndex: Int? = null) {
                 val c = controller
                 if (c == null) {
                     showError("播放器连接中，请稍候")
@@ -937,7 +913,7 @@ class MainActivity : ComponentActivity() {
                     // Pure placement first: the availability snapshot below
                     // covers the full NEW queue, so every timeline item
                     // resolves from one consistent pass (review item 5).
-                    val placed = enqueueSingleAfterCurrent(queue, currentIndex, song)
+                    val placed = placeSearchTap(queue, currentIndex, song, searchList, searchIndex, searchPrefs.value)
                     val avail = withContext(Dispatchers.IO) {
                         try {
                             buildOfflineAvailability(context, placed.queue)
@@ -1093,6 +1069,18 @@ class MainActivity : ComponentActivity() {
                 } catch (_: Exception) {
                     false
                 }
+            }
+
+            fun playNext(song: Song) {
+                if (queue.isEmpty()) { playAt(listOf(song), 0); return }
+                val c = controller ?: run { showError("播放器连接中，请稍候"); return }
+                playGen += 1
+                val gen = playGen
+                enqueuePlayNext(scope, context, c, queue, currentIndex, song,
+                    isStale = { isStalePlayGen(gen, playGen) || controller !== c },
+                    onError = ::showError,
+                    onExpandTimeline = { ensureTimeline(c, restoreSaved = false, gen = gen) },
+                    onAdded = { newQueue -> queue = newQueue; timelineSongs = newQueue; persistQueue(); announceTop("已设为下一首播放") })
             }
 
             fun togglePlayPause() {
@@ -3511,7 +3499,7 @@ class MainActivity : ComponentActivity() {
                                 onAddToPlaylist = ::openAddSheet,
                                 onDownload = { song -> downloadSong(song, false) },
                                 onGoSearch = { screen = Screen.Search },
-                                onOpenHistory = { screen = Screen.History }
+                                onOpenHistory = { screen = Screen.History }, onPlayNext = ::playNext
                             )
 
                             is Screen.Search -> SearchScreen(
@@ -3539,7 +3527,7 @@ class MainActivity : ComponentActivity() {
                                     if (query.trim().isNotEmpty()) runSearch(query)
                                 },
                                 onPlayAt = ::playAt,
-                                onPlaySingle = ::playSingleFromSearch,
+                                onPlaySingle = ::playSingleFromSearch, onPlayNext = ::playNext,
                                 artistFilter = artistFilter,
                                 onArtistFilterChange = { artistFilter = it },
                                 sort = searchSort,
@@ -3800,7 +3788,7 @@ class MainActivity : ComponentActivity() {
                                 onGoSearch = { screen = Screen.Search },
                                 favIds = favIds,
                                 onToggleFav = ::toggleFav,
-                                onAddToPlaylist = ::openAddSheet
+                                onAddToPlaylist = ::openAddSheet, onPlayNext = ::playNext
                             )
 
                             is Screen.Login -> LoginScreen(
@@ -3912,7 +3900,7 @@ class MainActivity : ComponentActivity() {
                                 downloadingKeys = downloadingIds,
                                 downloadedKeys = downloadedKeys,
                                 onToggleFav = ::toggleFav,
-                                onAddToPlaylist = ::openAddSheet,
+                                onAddToPlaylist = ::openAddSheet, onPlayNext = ::playNext,
                                 onDownload = { song -> downloadSong(song, false) },
                                 onRemoveSong = ::removeSongAction,
                                 onRemoveSongs = ::removeSongsAction,
@@ -3951,7 +3939,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onRetry = { loadHistory() },
                                 onBack = { screen = Screen.Mine },
-                                currentPlayingKey = currentPlayingKey
+                                currentPlayingKey = currentPlayingKey, onPlayNext = ::playNext
                             )
 
                             is Screen.Favorites -> FavoritesScreen(
@@ -3968,7 +3956,7 @@ class MainActivity : ComponentActivity() {
                                 onRetry = { loadFavorites() },
                                 onBatchUnfav = ::removeFavBatch,
                                 onBack = { screen = Screen.Mine },
-                                currentPlayingKey = currentPlayingKey
+                                currentPlayingKey = currentPlayingKey, onPlayNext = ::playNext
                             )
 
                             is Screen.Settings -> SettingsScreen(
@@ -3983,6 +3971,8 @@ class MainActivity : ComponentActivity() {
                                 onSelectOrientation = ::setOrientationMode,
                                 theme = appTheme.value,
                                 onSelectTheme = appTheme.set,
+                                searchSingleOnly = searchPrefs.value,
+                                onToggleSearchSingleOnly = searchPrefs.set,
                                 onClearCache = ::clearMediaCache,
                                 onBack = { screen = Screen.Mine },
                                 playDiagLine = playDiagLabel(
@@ -4035,7 +4025,7 @@ class MainActivity : ComponentActivity() {
                                 onDeleteMany = ::deleteOfflineMany,
                                 onBack = { screen = Screen.Mine },
                                 onGoSearch = { screen = Screen.Search },
-                                currentPlayingKey = currentPlayingKey
+                                currentPlayingKey = currentPlayingKey, onPlayNext = ::playNext
                             )
                             }
                         }

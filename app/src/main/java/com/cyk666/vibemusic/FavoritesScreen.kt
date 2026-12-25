@@ -142,7 +142,7 @@ fun FavoritesScreen(
     favIds: Set<String> = emptySet(),
     onPlayAt: (Int) -> Unit,
     onToggleFav: (Song) -> Unit = {},
-    onAddToPlaylist: (Song) -> Unit = {},
+    onAddToPlaylist: (Song) -> Unit = {}, onPlayNext: (Song) -> Unit = {},
     onRetry: () -> Unit = {},
     onBatchUnfav: (List<String>) -> Unit = {},
     onBack: () -> Unit,
@@ -245,14 +245,14 @@ fun FavoritesScreen(
             title = target.name.ifBlank { "(untitled)" },
             actions = listOf(
                 SongMenuAction("fav", if (faved) "取消收藏" else "收藏"),
-                SongMenuAction("add", "加入歌单")
+                SongMenuAction("add", "加入歌单"), SongMenuAction("play_next", "下一首播放")
             ),
             onAction = { id ->
                 when (id) {
                     "fav" -> onToggleFav(target)
                     "add" -> onAddToPlaylist(target)
-                }
-                sheetFor = null
+                    "play_next" -> onPlayNext(target)
+                }; sheetFor = null
             },
             onDismiss = { sheetFor = null }
         )

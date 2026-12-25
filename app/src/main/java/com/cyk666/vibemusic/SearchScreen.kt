@@ -168,9 +168,9 @@ fun SearchScreen(
     searchError: String? = null,
     onRetrySearch: () -> Unit = {},
     onPlayAt: (List<Song>, Int) -> Unit,
-    // Search-result tap handler: single-enqueue after current index.
-    // Null = legacy whole-list replace via onPlayAt.
-    onPlaySingle: ((Song) -> Unit)? = null,
+    // Search-result tap handler (song, visible list, tapped index): replaces the
+    // queue with the visible result list by default; setting switches to single append.
+    onPlaySingle: ((Song, List<Song>, Int) -> Unit)? = null, onPlayNext: (Song) -> Unit = {},
     artistFilter: String? = null,
     onArtistFilterChange: (String?) -> Unit = {},
     sort: SearchSort = SearchSort.RELEVANCE,
@@ -507,7 +507,7 @@ fun SearchScreen(
                             meta = if (song.durationSec > 0) formatDuration(song.durationSec) else null,
                             onClick = {
                                 val single = onPlaySingle
-                                if (single != null) single(song) else onPlayAt(visible, index)
+                                if (single != null) single(song, visible, index) else onPlayAt(visible, index)
                             },
                             onOverflow = { songMenuFor = song },
                             playing = isRowPlaying(playKey(song), currentPlayingKey)
@@ -538,20 +538,14 @@ fun SearchScreen(
             title = target.name.ifBlank { "(untitled)" },
             actions = listOf(
                 SongMenuAction("fav", if (faved) "取消收藏" else "收藏"),
-                SongMenuAction(
-                    "download",
-                    when {
-                        downloading -> "下载中…"
-                        downloaded -> "已下载"
-                        else -> "下载"
-                    },
-                    enabled = !downloading
-                ),
+                SongMenuAction("play_next", "下一首播放"),
+                SongMenuAction("download", if (downloading) "下载中…" else if (downloaded) "已下载" else "下载", enabled = !downloading),
                 SongMenuAction("add", "加入歌单")
             ),
             onAction = { id ->
                 when (id) {
                     "fav" -> onToggleFav(target)
+                    "play_next" -> onPlayNext(target)
                     "download" -> onDownload(target)
                     "add" -> onAddToPlaylist(target)
                 }

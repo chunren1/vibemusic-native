@@ -177,7 +177,7 @@ fun QueueScreen(
     onGoSearch: () -> Unit = {},
     favIds: Set<String> = emptySet(),
     onToggleFav: (Song) -> Unit = {},
-    onAddToPlaylist: (Song) -> Unit = {}
+    onAddToPlaylist: (Song) -> Unit = {}, onPlayNext: (Song) -> Unit = {}
 ) {
     val listState = rememberLazyListState()
     val currentPos = rows.indexOfFirst { it.isCurrent }
@@ -283,7 +283,7 @@ fun QueueScreen(
                 title = row.title,
                 actions = listOf(
                     SongMenuAction("fav", if (faved) "取消收藏" else "收藏"),
-                    SongMenuAction("add", "加入歌单"),
+                    SongMenuAction("add", "加入歌单"), SongMenuAction("play_next", "下一首播放"),
                     SongMenuAction("remove", "从队列删除", danger = true)
                 ),
                 onAction = { id ->
@@ -291,9 +291,9 @@ fun QueueScreen(
                     when (id) {
                         "fav" -> onToggleFav(target)
                         "add" -> onAddToPlaylist(target)
+                        "play_next" -> onPlayNext(target)
                         "remove" -> onRemove(idx)
-                    }
-                    sheetFor = null
+                    }; sheetFor = null
                 },
                 onDismiss = { sheetFor = null }
             )

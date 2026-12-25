@@ -144,7 +144,7 @@ fun HistoryScreen(
     favIds: Set<String> = emptySet(),
     onPlayAt: (Int) -> Unit,
     onToggleFav: (Song) -> Unit = {},
-    onAddToPlaylist: (Song) -> Unit = {},
+    onAddToPlaylist: (Song) -> Unit = {}, onPlayNext: (Song) -> Unit = {},
     onDeleteOne: (VibeApi.HistoryItem) -> Unit = {},
     onClearAll: () -> Unit = {},
     onRetry: () -> Unit = {},
@@ -246,16 +246,16 @@ fun HistoryScreen(
             title = target.song.name.ifBlank { "(untitled)" },
             actions = listOf(
                 SongMenuAction("fav", if (faved) "取消收藏" else "收藏"),
-                SongMenuAction("add", "加入歌单"),
+                SongMenuAction("add", "加入歌单"), SongMenuAction("play_next", "下一首播放"),
                 SongMenuAction("delete", "删除记录", danger = true)
             ),
             onAction = { id ->
                 when (id) {
                     "fav" -> onToggleFav(target.song)
                     "add" -> onAddToPlaylist(target.song)
+                    "play_next" -> onPlayNext(target.song)
                     "delete" -> confirmDelete = target
-                }
-                sheetFor = null
+                }; sheetFor = null
             },
             onDismiss = { sheetFor = null }
         )

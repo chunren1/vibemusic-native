@@ -92,6 +92,45 @@ fun enqueueSingleAfterCurrent(
     return EnqueueSingle(out, at)
 }
 
+/**
+ * Pure: search-result tap placement.
+ * Default ([singleOnly] = false): replace the queue with the visible search
+ * result list ([searchList]) starting at [searchIndex] — same behavior as
+ * NetEase/QQ/Spotify where playing from a list swaps the playback context.
+ * [singleOnly] = true (or list/index missing): legacy append — keep the old
+ * queue and insert only [song] right after [currentIndex].
+ */
+fun placeSearchTap(
+    queue: List<Song>,
+    currentIndex: Int,
+    song: Song,
+    searchList: List<Song>?,
+    searchIndex: Int?,
+    singleOnly: Boolean
+): EnqueueSingle {
+    if (!singleOnly && searchList != null && searchIndex != null &&
+        searchIndex in searchList.indices
+    ) {
+        return EnqueueSingle(searchList, searchIndex)
+    }
+    return enqueueSingleAfterCurrent(queue, currentIndex, song)
+}
+
+/**
+ * Pure: "下一首播放" — insert [song] right after [currentIndex] without
+ * starting playback or dropping duplicates. Empty queue → single item at 0.
+ * Returned index is the insertion slot (currentIndex itself stays put).
+ */
+fun insertPlayNext(queue: List<Song>, currentIndex: Int, song: Song): EnqueueSingle {
+    if (queue.isEmpty()) return EnqueueSingle(listOf(song), 0)
+    val at = (currentIndex.coerceIn(queue.indices) + 1).coerceIn(0, queue.size)
+    val out = ArrayList<Song>(queue.size + 1)
+    out.addAll(queue.subList(0, at))
+    out.add(song)
+    out.addAll(queue.subList(at, queue.size))
+    return EnqueueSingle(out, at)
+}
+
 /** Pure: absolute sleep-timer expiry (persisted form); non-positive minutes mean off. */
 fun computeSleepDeadlineMs(nowMs: Long, minutes: Int): Long =
     if (minutes <= 0) 0L else nowMs + minutes * 60_000L
