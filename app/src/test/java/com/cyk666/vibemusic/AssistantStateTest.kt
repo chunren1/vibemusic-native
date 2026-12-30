@@ -93,6 +93,18 @@ class AssistantStateTest {
     }
 
     @Test
+    fun send_unauthorized401_showsLoginNotice() {
+        val st = AssistantState(send = { throw RuntimeException("AI 助手失败: code=401 请先登录后使用 AI 助手") })
+
+        st.send(scope, "你好")
+
+        assertEquals(2, st.messages.size)
+        assertTrue(st.messages[1].failed)
+        assertEquals("请先登录后再使用 AI 助手", st.messages[1].text)
+        assertEquals("请先登录后再使用 AI 助手", st.notice)
+    }
+
+    @Test
     fun send_otherFailure_showsFailNotice() {
         val st = AssistantState(send = { throw RuntimeException("Request failed: timeout") })
 

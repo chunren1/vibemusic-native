@@ -88,13 +88,17 @@ class AssistantState(
                     .forEach { onFavoriteAction(it.sourceId, it.favorited) }
             } catch (e: Exception) {
                 SilentFail.note("AssistantState.send:${e.javaClass.simpleName}")
-                val rateLimited = isRateLimited(e)
+                val noticeText = when {
+                    isAuthRequired(e) -> LOGIN_NOTICE
+                    isRateLimited(e) -> RATE_NOTICE
+                    else -> FAIL_NOTICE
+                }
                 messages = messages + ChatMessage(
                     role = ChatRole.ASSISTANT,
-                    text = if (rateLimited) RATE_NOTICE else FAIL_NOTICE,
+                    text = noticeText,
                     failed = true
                 )
-                notice = if (rateLimited) RATE_NOTICE else FAIL_NOTICE
+                notice = noticeText
             } finally {
                 sending = false
             }
@@ -156,12 +160,17 @@ class AssistantState(
 
     companion object {
         const val BUSY_NOTICE = "我还在回答上一条，稍等一下"
-        const val RATE_NOTICE = "问得太快啦，歇一下再问（每分钟最多 10 次）"
+        const val RATE_NOTICE = "操作太频繁或已达今日额度，请稍后再试"
+        const val LOGIN_NOTICE = "请先登录后再使用 AI 助手"
         const val FAIL_NOTICE = "AI 助手暂时联系不上，稍后再试"
         const val CLEAR_FAIL_NOTICE = "本地已清空，服务端删除失败，可再点一次"
         const val FALLBACK_REPLY = "我在，不过这次没想出该说什么，再问我一次？"
 
         /** 后端限流的异常信息形如 `Request HTTP 429 Too Many Requests`（见 VibeApi.rawPostInner）。 */
         fun isRateLimited(e: Exception): Boolean = (e.message ?: "").contains("429")
+
+        /** 未登录或登录态失效（AI 接口仅登录可用）：提示登录而非笼统的网络故障。 */
+        fun isAuthRequired(e: Exception): Boolean =
+            (e.message ?: "").let { it.contains("401") || it.contains("请先登录") }
     }
 }

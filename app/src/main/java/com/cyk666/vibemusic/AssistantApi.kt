@@ -83,7 +83,7 @@ fun buildAssistantHistoryPath(deviceId: String): String =
     if (deviceId.isBlank()) "api/assistant/history" else "api/assistant/history?deviceId=" + enc(deviceId)
 
 /**
- * 请求体。`message` 上限 2000 字（后端硬校验），`context` 是当前播放歌曲的上下文，
+ * 请求体。`message` 上限 500 字（后端硬校验），`context` 是当前播放歌曲的上下文（后端截断至 300 字），
  * 没有就不传——后端用 `getOrDefault` 取默认值，显式 null 会绕过默认值。
  */
 fun buildAssistantChatBody(message: String, context: String = ""): String {
